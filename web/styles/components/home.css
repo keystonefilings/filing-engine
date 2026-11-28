@@ -3,7 +3,7 @@
    Below 1280 px each band stacks, words first. Reads semantic tokens; the page sits in .reg-cofile (SiteShell). */
 @layer components {
 .hm { --g: 24px; }
-.hm-band { padding-block: 128px 160px; overflow-x: clip; }
+.hm-band { padding-block: 96px 112px; overflow-x: clip; }
 .hm [id] { scroll-margin-top: 84px; }
 .hm-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); align-items: center; }
 .hm-words { grid-column: 1 / 5; grid-row: 1; min-width: 0; }
@@ -24,10 +24,10 @@
 .hm-more { margin-top: 24px; }
 
 /* 9.1 The hero: the h1 across the full width, then the words beside CoFile's desk with the client's page in front */
-.hm-hero { padding-block: 64px 160px; overflow-x: clip; }
+.hm-hero { padding-block: 56px 112px; overflow-x: clip; }
 .hm-h1 { margin-top: 16px; }
 .hm-h1 > span { display: block; }
-.hm-hero-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); align-items: start; margin-top: 48px; }
+.hm-hero-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); align-items: center; margin-top: 40px; }
 .hm-hero-words { grid-column: 1 / 5; min-width: 0; }
 .hm-hero-pic { grid-column: 6 / 13; margin-right: -40px; min-width: 0; }
 .hm-sub { max-width: 34em; }

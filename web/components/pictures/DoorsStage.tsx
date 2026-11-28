@@ -29,7 +29,7 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
   const dragging = useRef(false);
   const touched = useRef(false);
 
-  const restX = useCallback((g: Geo) => (parked ? (g.aL + g.aR) / 2 : g.xc), [parked]);
+  const restX = useCallback((g: Geo) => g.xc, []);
 
   // Measure the two pages: the handle and the clips are set in pixels from their boxes.
   useEffect(() => {
@@ -126,14 +126,14 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
   };
 
   const v = geo && x !== null ? valueOf(x, geo) : 0;
-  const clips = geo && x !== null ? {
-    a: `inset(0 0 0 ${Math.max(0, Math.min(geo.aR - geo.aL, x - geo.aL))}px)`,
-    b: `inset(0 ${Math.max(0, Math.min(geo.bR - geo.bL, geo.bR - x))}px 0 0)`,
+  const fades = geo && x !== null ? {
+    a: v <= -15 ? "1" : "0",
+    b: v >= 15 ? "1" : "0",
   } : null;
 
   return (
     <div ref={ref} className={["pdoors-stage", spring && `is-${spring}`, live && geo && "is-live"].filter(Boolean).join(" ")}
-      style={clips ? { ["--clip-a" as string]: clips.a, ["--clip-b" as string]: clips.b } : undefined}
+      style={fades ? { ["--fade-a" as string]: fades.a, ["--fade-b" as string]: fades.b } : undefined}
       onTransitionEnd={() => setSpring("")}>
       {children}
       {geo && x !== null ? (

@@ -53,33 +53,13 @@ function RecordSheet({ stages, cards, land }: { stages: number[]; cards: "fly" |
   );
 }
 
-/** CoFile's envelope addressed to the firm (7.3.2, 10D.7): its lockup in the corner, the firm's name as the address. */
-function Envelope() {
-  return (
-    <div className="penv" aria-hidden="true">
-      <svg className="penv-flap" viewBox="0 0 280 53" preserveAspectRatio="none"><path d="M0.5 52.5 140 0.8 279.5 52.5Z" /></svg>
-      <div className="penv-face sheet">
-        {/* In mail the lockup is one ink, the lozenge in the letters' color (10D.4): the one-color export */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <span className="penv-lockup"><img src="/cofile/identity/cofile-lockup-horizontal-small-onecolor.svg" width={91} height={16} alt="" /></span>
-        <span className="penv-to">Harbor &amp; Pine CPA</span>
-      </div>
-    </div>
-  );
-}
-
-/** Home 5 (L5, M5 about 2.3 s): the record on the firm's walnut desk, CoFile's envelope opening beside it, the papers settling onto it. */
+/** Home 5 (L5, M5 about 1.6 s): the firm's walnut desk with photographed cream envelopes addressed to the firm and the filed record. */
 export function OrderComesHome() {
   return (
-    <MotionFigure pic="L5" ms={2300} className="pic-record" ariaLabel={RECORD_NAME} label={RECORD_LABEL}>
+    <MotionFigure pic="L5" ms={1600} className="pic-record" ariaLabel={RECORD_NAME} label={RECORD_LABEL}>
       <div className="precf">
-        <div className="precf-photo"><Photo name="c06-desk" mobile="c06-desk-mobile" alt="" /></div>
-        <div className="precf-record"><RecordSheet stages={[0, 400, 800]} cards="fly" land={[2150, 2270]} /></div>
-        <div className="precf-env"><Envelope /></div>
-        {/* The two papers in flight, from the envelope's mouth to their places on the record */}
-        <div className="precf-fly" aria-hidden="true">
-          {CARDS.map((c, i) => <DocCard key={c.title} {...c} className={`pdoc-fly is-${i}`} style={d(1350 + i * 120)} />)}
-        </div>
+        <div className="precf-photo"><Photo name="c06-papers-returned" alt="Cream envelopes addressed to Harbor & Pine CPA on a walnut desk" /></div>
+        <div className="precf-record"><RecordSheet stages={[0, 260, 520]} cards="press" land={[920, 1080]} /></div>
       </div>
     </MotionFigure>
   );

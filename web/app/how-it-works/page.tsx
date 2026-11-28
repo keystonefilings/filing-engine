@@ -18,8 +18,8 @@ export function generateMetadata() {
 
 /** Stand-in words (COPY-NEEDED, D7): the three step photographs' alt text, the printer's proof's alt text. */
 const ALT = {
-  ask: "A baker typing a text message on a phone",
-  approve: "A firm owner reading a proof on a laptop",
+  ask: "A smartphone, cream notepad and brass pen on a wooden bakery counter",
+  approve: "An open laptop beside a cream folder and fountain pen on a walnut desk",
   files: "An envelope addressed to Harbor & Pine CPA on a walnut desk",
   printer: "A printer's proof of letterhead, initialled in pencil",
 };

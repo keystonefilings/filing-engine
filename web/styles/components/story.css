@@ -50,8 +50,8 @@
 }
 
 /* 10A.1.3 The proof band: the printer's proof under the lede, the points, the closing remark */
-.st-printer { margin-top: 32px; max-width: 486px; }
-.st-printer img { aspect-ratio: 3 / 2; object-fit: cover; object-position: 50% 45%; }
+.st-printer { margin-top: 32px; max-width: 400px; }
+.st-printer img { aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 50%; }
 .st .st-points { margin-top: 48px; }
 .st-points .st-remark { margin-top: 32px; padding: 24px 0 0; font: italic 400 clamp(1.1875rem, 1.1179rem + 0.2857vw, 1.375rem)/clamp(1.875rem, 1.7821rem + 0.381vw, 2.125rem) var(--font-serif); }
 .st-points .st-remark::before { left: 0; top: 0; width: 40px; height: 1px; background: var(--line); transform: none; }
