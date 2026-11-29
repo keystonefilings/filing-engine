@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { FontStylesheet } from "@/components/FontStylesheet";
 import { firmVars, inkMatch } from "@/lib/design/ink";
 
 /**
@@ -26,7 +27,7 @@ export function colorStyle(color: string, font: string): CSSProperties {
 
 /** The two faces the example firms' pages use, Lora (with its italic for the "&") and Montserrat, 600 only. */
 export function ExampleFonts() {
-  return <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;1,600&family=Montserrat:wght@600&display=swap" precedence="default" />;
+  return <FontStylesheet href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;1,600&family=Montserrat:wght@600&display=swap" />;
 }
 
 const ART = "/cofile/example-firm";

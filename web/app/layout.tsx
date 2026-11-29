@@ -10,6 +10,7 @@ import "@/styles/base.css";
 import "@/styles/components/texture.css";
 import { platformName, supportEmail } from "@/lib/brand";
 import { BetaBanner } from "@/components/BetaBanner";
+import { FontStylesheet } from "@/components/FontStylesheet";
 import { publicUrl } from "@/lib/session";
 
 // Every page reads this deployment's settings (PLATFORM_NAME, PARTNER_SIGNUP_MODE, SITE_INDEXABLE) when
@@ -41,9 +42,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {fonts.css ? <style>{fonts.css}</style> : null}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" />
       </head>
-      <body>{process.env.SITE_BETA_BANNER !== "false" ? <BetaBanner name={platformName()} email={supportEmail()} /> : null}{children}</body>
+      <body>
+        <FontStylesheet href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" />
+        {process.env.SITE_BETA_BANNER !== "false" ? <BetaBanner name={platformName()} email={supportEmail()} /> : null}
+        {children}
+      </body>
     </html>
   );
 }
