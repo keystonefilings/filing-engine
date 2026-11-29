@@ -53,7 +53,8 @@ export default function Home() {
                 </p>
                 <h1 id="hm-h1" className="hm-h1">
                   <span>Your client needs an LLC.</span>{" "}
-                  <span>Say yes, <em className="hm-h1-em">under your own name.</em></span>
+                  <span>Say yes,</span>{" "}
+                  <em className="hm-h1-em">under your own name.</em>
                 </h1>
                 <p className="hm-sub t-lede">{name} files your clients&apos; formations, EINs and payroll registrations on the official state and IRS websites, once you approve.</p>
                 <div className="hm-ctas">
