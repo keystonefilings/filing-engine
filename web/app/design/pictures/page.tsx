@@ -4,10 +4,11 @@ import "@/styles/components/story.css";
 import { SiteShell } from "@/components/site/SiteShell";
 import { JsMark } from "@/components/marketing/Words";
 import { ExampleFonts } from "@/components/pictures/examples";
-import { FullDesk, HeroDesk } from "@/components/pictures/DeskPicture";
+import { FullDesk } from "@/components/pictures/DeskPicture";
+import { HeroStage } from "@/components/pictures/HeroStage";
 import { TwoDoors } from "@/components/pictures/TwoDoors";
 import { SlabToDraft, TextToDraft } from "@/components/pictures/TextToDraft";
-import { ProofPicture } from "@/components/pictures/ProofPicture";
+import { PROOF_ID, ProofPicture } from "@/components/pictures/ProofPicture";
 import { OrderComesHome, PapersHome } from "@/components/pictures/RecordPicture";
 import { CoverageCards } from "@/components/pictures/CoverageCards";
 import { RunSheet } from "@/components/pictures/RunSheet";
@@ -17,6 +18,7 @@ import { BrandStudio } from "@/components/pictures/BrandStudio";
 import { SavedAgent } from "@/components/pictures/ForFirms";
 import { EngraverFilm } from "@/components/pictures/EngraverFilm";
 import { ClientPagePicture } from "@/components/pictures/ClientPagePicture";
+import { platformName } from "@/lib/brand";
 
 export const metadata = { title: "Pictures", robots: { index: false } };
 
@@ -45,7 +47,7 @@ export default function PicturesGallery() {
       <ExampleFonts />
       <style>{`.gpic{padding:64px 0;overflow-x:clip}.gpic+.gpic{border-top:1px solid var(--line)}.gpic.is-night{background:var(--stage)}.gpic.is-night .gpic-id,.gpic.is-night .gpic-title{color:#ECE8DF}.gpic-id{font:500 .875rem/1.25rem var(--font-sans);color:var(--text-2)}.gpic-title{margin:4px 0 32px;font:400 2rem/2.5rem var(--font-display)}.gpic-row{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}.gpic-stage{min-width:0}.gpic-half{max-width:708px}`}</style>
       <div className="hm st">
-        <Item id="L1" title="The desk, and the page the firm's clients see" where="Home 1"><div className="gpic-half"><HeroDesk /></div></Item>
+        <Item id="L1" title="The desk, and the page the firm's clients see" where="Home 1"><div className="gpic-half"><HeroStage name={platformName()} proofHref={`#${PROOF_ID}`} /></div></Item>
         <Item id="L1" title="The desk, wider and still" where="For firms"><div className="gpic-half"><FullDesk /></div></Item>
         <Item id="L2" title="The client page in two brands" where="part of L2"><div className="gpic-row"><ClientPagePicture firm="hp" /><ClientPagePicture firm="ng" /></div></Item>
         <Item id="L2" title="Two doors, one page" where="Home 2; For firms (parked)"><div style={{ maxWidth: 810 }}><TwoDoors /></div></Item>

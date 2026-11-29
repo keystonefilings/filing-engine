@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "./motion";
 
 /** Stand-in words (COPY-NEEDED, D7): the wipe handle's accessible name and its spoken value (9.2). */
@@ -17,19 +17,17 @@ interface Geo { aL: number; aR: number; bL: number; bR: number; xc: number; top:
  * The live part of the two doors (merged spec 9.2, 10A.2.3): the brass wipe handle on wider screens, which re-inks the
  * part of a page past it into the other firm's brand while nothing else moves a pixel, and on phones the two-card
  * swipe with its dots, which slides itself once to the second firm after the first has played.
- * `parked` rests the handle in the middle of the left page (For firms), so both brands show on one sheet.
+ * `parked` keeps the first card in view on For Firms.
  */
 export function DoorsStage({ parked, names, children }: { parked?: boolean; names: [string, string]; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [x, setX] = useState<number | null>(null);
-  const [spring, setSpring] = useState<"" | "back" | "glide">("");
+  const [spring, setSpring] = useState<"" | "back">("");
   const [live, setLive] = useState(false);
   const [card, setCard] = useState(0);
   const dragging = useRef(false);
   const touched = useRef(false);
-
-  const restX = useCallback((g: Geo) => g.xc, []);
 
   // Measure the two pages: the handle and the clips are set in pixels from their boxes.
   useEffect(() => {
@@ -49,15 +47,15 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
       const btn = btnEl ? pos(btnEl) : null;
       const g = { aL: a.x, aR: a.x + a.w, bL: b.x, bR: b.x + b.w, xc: (a.x + a.w + b.x) / 2, top: a.y, height: a.h, grip: btn ? btn.y + btn.h / 2 : a.y + a.h * 0.9 };
       setGeo(g);
-      if (!dragging.current) setX(restX(g));
+      if (!dragging.current) setX(g.xc);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [restX]);
+  }, []);
 
-  // Follow the picture's motion: the handle appears at rest; on For firms it glides to its parked place after playing.
+  // The handle appears when the figure is at rest.
   useEffect(() => {
     const fig = ref.current?.closest<HTMLElement>(".pic");
     if (!fig) return;
@@ -66,7 +64,6 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
       const m = fig.dataset.motion;
       setLive(m === undefined || m === "rest");
       if (prev === "play" && m === "rest") {
-        if (parked && geo) { setX(geo.xc); requestAnimationFrame(() => { setSpring("glide"); setX(restX(geo)); }); }
         // Phones: 1.2 s after the first firm has played, the strip slides itself once to the second.
         const strip = ref.current?.querySelector<HTMLElement>(".pdoors-strip");
         // (For firms rests on the left card: its strip never slides itself.)
@@ -80,7 +77,7 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
     const mo = new MutationObserver(sync);
     mo.observe(fig, { attributes: true, attributeFilter: ["data-motion"] });
     return () => mo.disconnect();
-  }, [geo, parked, restX]);
+  }, [parked]);
 
   // The strip's dots follow the card in view.
   useEffect(() => {
@@ -110,7 +107,7 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
   const release = () => {
     if (!dragging.current || !geo) return;
     dragging.current = false;
-    setSpring(reducedMotion() ? "" : "back"); setX(restX(geo));
+    setSpring(reducedMotion() ? "" : "back"); setX(geo.xc);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (!geo || x === null) return;
@@ -120,20 +117,20 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
     else if (e.key === "ArrowRight" || e.key === "ArrowUp") next = Math.min(100, (v < 0 ? 0 : v) + 10);
     else if (e.key === "Home") next = -100;
     else if (e.key === "End") next = 100;
-    else if (e.key === "Escape") { setSpring(reducedMotion() ? "" : "back"); setX(restX(geo)); e.preventDefault(); return; }
+    else if (e.key === "Escape") { setSpring(reducedMotion() ? "" : "back"); setX(geo.xc); e.preventDefault(); return; }
     if (next === null) return;
     e.preventDefault(); setSpring(""); setX(xOf(next, geo));
   };
 
   const v = geo && x !== null ? valueOf(x, geo) : 0;
-  const fades = geo && x !== null ? {
-    a: v <= -15 ? "1" : "0",
-    b: v >= 15 ? "1" : "0",
+  const clips = geo && x !== null ? {
+    a: `inset(0 0 0 ${Math.max(0, Math.min(geo.aR - geo.aL, x - geo.aL))}px)`,
+    b: `inset(0 ${Math.max(0, Math.min(geo.bR - geo.bL, geo.bR - x))}px 0 0)`,
   } : null;
 
   return (
     <div ref={ref} className={["pdoors-stage", spring && `is-${spring}`, live && geo && "is-live"].filter(Boolean).join(" ")}
-      style={fades ? { ["--fade-a" as string]: fades.a, ["--fade-b" as string]: fades.b } : undefined}
+      style={clips ? { ["--clip-a" as string]: clips.a, ["--clip-b" as string]: clips.b } : undefined}
       onTransitionEnd={() => setSpring("")}>
       {children}
       {geo && x !== null ? (
@@ -144,7 +141,7 @@ export function DoorsStage({ parked, names, children }: { parked?: boolean; name
             aria-valuemin={-100} aria-valuemax={100} aria-valuenow={Math.round(v)} aria-valuetext={valueText(v)}
             style={{ top: geo.grip - geo.top }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={release} onPointerCancel={release} onKeyDown={onKey}
-            onBlur={() => { if (!dragging.current) { setSpring(reducedMotion() ? "" : "back"); setX(restX(geo)); } }}
+            onBlur={() => { if (!dragging.current) { setSpring(reducedMotion() ? "" : "back"); setX(geo.xc); } }}
           >
             <svg viewBox="0 0 28 56" aria-hidden="true"><circle cx="14" cy="28" r="4" fill="none" strokeWidth="1" /><path d="M11.2 28h5.6" strokeWidth="1" /></svg>
           </span>

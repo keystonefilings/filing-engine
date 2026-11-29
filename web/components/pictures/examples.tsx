@@ -44,6 +44,15 @@ export function HarborPineLettering({ size = 20, className }: { size?: number; c
   return <img className={className} src={`${ART}/harbor-pine-lettering.svg`} width={Math.round(8.7921 * size)} height={Math.round(0.83 * size)} alt={FIRMS.hp.name} />;
 }
 
+/** Northgate's gate mark is used alone inside CoFile's desk and alongside its wordmark in the client picture. */
+export function NorthgateSymbol({ size = 24 }: { size?: number }) {
+  return (
+    <svg width={(size * 20) / 26} height={size} viewBox="0 0 20 26" aria-hidden="true" focusable="false">
+      <g fill={FIRMS.ng.color}><rect x="1" y="3" width="4" height="21" /><rect x="15" y="3" width="4" height="21" /><path d="M1 3h5.2L19 19.6V24h-4.6L1 7.4Z" /></g>
+    </svg>
+  );
+}
+
 /**
  * Northgate Payroll's wide wordmark (3.8): the gate mark (two posts and a lintel that read as an N), then its Montserrat
  * 600 plate lettering from the owner's artwork, in one color, Ember (the lettering file is drawn in ink, so a mask inks it).
@@ -52,9 +61,7 @@ export function NorthgateWordmark({ width = 169, className }: { width?: number; 
   const h = (width * 26) / 169;
   return (
     <span className={["ng-mark", className].filter(Boolean).join(" ")} style={{ width, height: h }} role="img" aria-label={FIRMS.ng.name}>
-      <svg width={(h * 20) / 26} height={h} viewBox="0 0 20 26" aria-hidden="true" focusable="false">
-        <g fill="#C2410C"><rect x="1" y="3" width="4" height="21" /><rect x="15" y="3" width="4" height="21" /><path d="M1 3h5.2L19 19.6V24h-4.6L1 7.4Z" /></g>
-      </svg>
+      <NorthgateSymbol size={h} />
       <span className="ng-letters" aria-hidden="true" />
     </span>
   );
