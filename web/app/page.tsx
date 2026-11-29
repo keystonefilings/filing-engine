@@ -3,7 +3,7 @@ import "@/styles/components/home.css";
 import { SiteShell } from "@/components/site/SiteShell";
 import { ArrowLink, JsMark } from "@/components/marketing/Words";
 import { ExampleFonts } from "@/components/pictures/examples";
-import { HeroDesk } from "@/components/pictures/DeskPicture";
+import { HeroStage } from "@/components/pictures/HeroStage";
 import { TwoDoors } from "@/components/pictures/TwoDoors";
 import { TextToDraft } from "@/components/pictures/TextToDraft";
 import { PROOF_ID, ProofPicture } from "@/components/pictures/ProofPicture";
@@ -45,18 +45,27 @@ export default function Home() {
       <div className="hm" id="top">
         <section className="hm-hero" aria-labelledby="hm-h1">
           <div className="site2-in">
-            <p className="hm-kicker t-kicker">For CPA, payroll, fractional CFO and title firms</p>
-            <h1 id="hm-h1" className="hm-h1 t-display-xl"><span>Your client needs an LLC.</span> <span>Say yes, under your own name.</span></h1>
-            <div className="hm-hero-grid">
-              <div className="hm-hero-words">
+            <div className="hm-hero-split">
+              <div className="hm-hero-copy">
+                <p className="hm-eyebrow">
+                  <span className="hm-eyebrow-rule" aria-hidden="true" />
+                  <span>For CPA, payroll, fractional CFO and title firms</span>
+                </p>
+                <h1 id="hm-h1" className="hm-h1">
+                  <span>Your client needs an LLC.</span>{" "}
+                  <span>Say yes, <em className="hm-h1-em">under your own name.</em></span>
+                </h1>
                 <p className="hm-sub t-lede">{name} files your clients&apos; formations, EINs and payroll registrations on the official state and IRS websites, once you approve.</p>
                 <div className="hm-ctas">
                   <Link className="btn2 is-action" href="/signup" data-brass-cta="">Run a free rehearsal</Link>
                   <ArrowLink href="/pricing">See pricing</ArrowLink>
                 </div>
-                <p className="hm-note t-body">Built and run by filing professionals. When a filing needs a person, one of them takes over.</p>
+                <p className="hm-note">
+                  <span className="hm-note-mark" aria-hidden="true" />
+                  <span>Built and run by filing professionals. When a filing needs a person, one of them takes over.</span>
+                </p>
               </div>
-              <div className="hm-hero-pic"><HeroDesk /></div>
+              <div className="hm-hero-stage"><HeroStage /></div>
             </div>
           </div>
         </section>

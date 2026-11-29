@@ -23,16 +23,24 @@
 .hm-list-after { margin-top: 32px; }
 .hm-more { margin-top: 24px; }
 
-/* 9.1 The hero: the h1 across the full width, then the words beside CoFile's desk with the client's page in front */
-.hm-hero { padding-block: 56px 112px; overflow-x: clip; }
-.hm-h1 { margin-top: 16px; }
+/* 9.1 The hero: balanced architectural split — editorial typography & CTAs beside the dark white-label studio stage */
+.hm-hero { padding-block: clamp(32px, 3.6vw, 52px) clamp(64px, 6vw, 88px); overflow-x: clip; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.hm-hero-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: clamp(32px, 4vw, 56px); align-items: center; }
+.hm-hero-copy { min-width: 0; }
+.hm-hero-stage { min-width: 0; }
+.hm-eyebrow { display: inline-flex; align-items: center; gap: 11px; margin: 0; font: 500 0.78125rem/1.125rem var(--font-sans-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.hm-eyebrow-rule { width: 22px; height: 1.5px; background: var(--brass-line); flex: none; }
+.hm-h1 { margin: 18px 0 0; font-family: var(--font-display); font-size: clamp(2.375rem, 1.45rem + 1.95vw, 3.625rem); line-height: 1.07; font-weight: 400; letter-spacing: -0.014em; color: var(--text); text-wrap: balance; }
 .hm-h1 > span { display: block; }
-.hm-hero-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); align-items: center; margin-top: 40px; }
-.hm-hero-words { grid-column: 1 / 5; min-width: 0; }
-.hm-hero-pic { grid-column: 6 / 13; margin-right: -40px; min-width: 0; }
-.hm-sub { max-width: 34em; }
-.hm-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 48px; }
-.hm-note { margin-top: 32px; max-width: 24em; }
+.hm-h1-em { font-style: italic; color: var(--brass-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hm-h1-em { color: #E5BA64; }
+}
+:root[data-theme="dark"] .hm-h1-em { color: #E5BA64; }
+.hm-sub { margin: 22px 0 0; max-width: 31em; color: var(--text-2); }
+.hm-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-top: 32px; }
+.hm-note { display: flex; align-items: flex-start; gap: 11px; margin: 28px 0 0; padding-top: 20px; border-top: 1px solid var(--line); max-width: 30em; font: 400 0.9375rem/1.4375rem var(--font-sans); color: var(--text-2); }
+.hm-note-mark { width: 6px; height: 6px; margin-top: 8px; background: var(--brass-line); transform: rotate(45deg); flex: none; }
 
 /* 9.2 Firms: "Ours in small type." is literally small */
 .hm-door > span { display: block; }
@@ -73,9 +81,9 @@
 
 /* Laptops (1024–1279) and tablets: each band stacks, words first, the picture across the content width */
 @media (max-width: 1279px) {
-  .hm-grid, .hm-hero-grid { display: block; }
-  .hm-words, .hm-hero-words { max-width: 792px; }
-  .hm-pic, .hm-hero-pic { margin: 48px 0 0; }
+  .hm-grid { display: block; }
+  .hm-words { max-width: 792px; }
+  .hm-pic { margin: 48px 0 0; }
   .hm-pic.is-bleed-right, .hm-pic.is-bleed-left { margin-inline: 0; }
   .hm-pic.is-bleed-right { margin-right: calc(-1 * var(--site-pad)); }
   .hm-proof-pic { padding-left: 0; display: flex; justify-content: center; }
@@ -84,19 +92,23 @@
 }
 @media (max-width: 1023px) {
   .hm-band { padding-block: 96px 128px; }
-  .hm-hero { padding-block: 48px 128px; }
+  .hm-hero { padding-block: 40px 80px; }
+  .hm-hero-split { grid-template-columns: 1fr; gap: 36px; }
+  .hm-hero-copy { max-width: 680px; }
 }
 /* Phones: one column, words first, nothing above the promise and the action */
 @media (max-width: 599px) {
   .hm-band { padding-block: 64px 80px; }
-  .hm-hero { padding-block: 32px 80px; }
-  .hm-h1 { margin-top: 12px; }
-  .hm-hero-grid { margin-top: 16px; }
-  .hm-ctas { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 32px; }
+  .hm-hero { padding-block: 28px 64px; }
+  .hm-eyebrow { font-size: 0.71875rem; letter-spacing: 0.065em; gap: 8px; }
+  .hm-eyebrow-rule { width: 16px; }
+  .hm-h1 { margin-top: 14px; font-size: 2.25rem; line-height: 1.09; }
+  .hm-sub { margin-top: 16px; }
+  .hm-ctas { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 26px; }
   .hm-ctas .btn2 { width: 100%; }
   .hm-ctas .mk-arrow { align-self: flex-start; min-height: 48px; }
-  .hm-note { margin-top: 24px; }
-  .hm-pic, .hm-hero-pic { margin-top: 40px; }
+  .hm-note { margin-top: 22px; padding-top: 16px; }
+  .hm-pic { margin-top: 40px; }
   .hm-lede { margin-top: 16px; }
   .hm-list { margin-top: 32px; padding-left: 19px; }
   .hm-list li + li { margin-top: 14px; }
