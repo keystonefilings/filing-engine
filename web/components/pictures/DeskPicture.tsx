@@ -1,6 +1,6 @@
+import type { CSSProperties, ReactNode } from "react";
 import { Chip, StageDots, type ChipTone } from "@/components/ui/Chip";
 import { DeskHead, DeskRule } from "./DeskParts";
-import { HarborPineSymbol } from "./examples";
 
 /** D4's desk: four of Harbor & Pine's clients' filings, who sent each and where each is up to (the stand-in's words). */
 const ROWS: { biz: string; filing: string; by?: string; tone: ChipTone; chip: string; status: string }[] = [
@@ -17,13 +17,18 @@ const ROW_HINT = "Goes to the sample proof below";
  * The homepage shows the waiting proof and the most recent completed filing.
  * For Firms shows the wider desk with the navigation and every sample filing.
  */
-function DeskSheet({ variant }: { variant: "hero" | "full" }) {
+function DeskSheet({ variant, account, name, proofHref }: {
+  variant: "hero" | "full";
+  account?: ReactNode;
+  name?: string;
+  proofHref?: string;
+}) {
   const hero = variant === "hero";
   const nav = ["Filings", "New filing", "Ready to pay", "Client links", "Signatures", "Setup", "Billing"];
   const rows = hero ? ROWS.slice(0, 2) : ROWS;
   return (
     <div className={["pdesk", "sheet", `is-${variant}`].join(" ")}>
-      <div className="pdesk-chrome"><DeskHead lockup={hero ? 24 : 28} /></div>
+      <div className="pdesk-chrome"><DeskHead lockup={hero ? 24 : 28} account={account} name={name} /></div>
       <DeskRule />
       {hero ? null : <div className="pdesk-nav" aria-hidden="true">{nav.map((n, i) => <span key={n} className={i === 0 ? "is-current" : undefined}>{n}</span>)}</div>}
       <div className="pdesk-body">
@@ -39,7 +44,7 @@ function DeskSheet({ variant }: { variant: "hero" | "full" }) {
               return (
                 <tr key={r.biz + r.filing} className={turn ? "is-turn" : undefined}>
                   <th scope="row" className="pdesk-name">
-                    {turn && hero ? <a href="#proof" aria-describedby="pdesk-hint">{r.biz}</a> : <span className="pdesk-biz">{r.biz}</span>}
+                    {turn && hero ? <a href={proofHref} aria-describedby="pdesk-hint">{r.biz}</a> : <span className="pdesk-biz">{r.biz}</span>}
                     {hero ? <span className="pdesk-filing">{r.filing}</span> : null}
                     {turn && hero ? <><span id="pdesk-hint" className="sr-only">{ROW_HINT}</span><span className="pdesk-chev" aria-hidden="true" /></> : null}
                   </th>
@@ -61,21 +66,33 @@ function DeskSheet({ variant }: { variant: "hero" | "full" }) {
   );
 }
 
-export function HeroDesk() {
+export function HeroDesk({ name, firm, mark, accent, picker, proofHref }: {
+  name: string;
+  firm: string;
+  mark: ReactNode;
+  accent: string;
+  picker: ReactNode;
+  proofHref: string;
+}) {
   return (
-    <figure className="pic pic-hero" id="hero-desk" aria-label="An example firm's filing desk and client intake">
+    <figure className="pic pic-hero" id="hero-desk" aria-label="An example firm's filing desk and client intake"
+      style={{ "--hero-firm": accent } as CSSProperties}>
       <div className="phero">
-        <DeskSheet variant="hero" />
+        {picker}
+        <DeskSheet variant="hero" name={name} account={<>{mark}<span>{firm}</span></>} proofHref={proofHref} />
         <div className="phero-client sheet">
-          <HarborPineSymbol size={28} />
+          {mark}
           <div>
-            <p className="phero-client-firm">Harbor &amp; Pine CPA</p>
+            <p className="phero-client-firm">{firm}</p>
             <p className="phero-client-title">Start your New Jersey LLC</p>
           </div>
           <span className="phero-client-label">Client intake</span>
         </div>
       </div>
-      <figcaption className="pic-cap"><span className="pic-label">Example with test details</span></figcaption>
+      <figcaption className="pic-cap">
+        <span className="pic-label">Example with test details</span>
+        <a className="phero-proof" href={proofHref}>Inspect sample proof <span aria-hidden="true">↓</span></a>
+      </figcaption>
     </figure>
   );
 }

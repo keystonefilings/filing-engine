@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import "@/styles/components/shell.css";
 import "@/styles/components/chip.css";
 import "@/styles/components/button.css";
@@ -12,12 +13,18 @@ import { HarborPineSymbol } from "./examples";
  * firm's font or color), and CoFile's 1 px Plate Ink rule under the row. `spread` puts the account label at the row's
  * right end (the record, the run sheet); otherwise it follows the lockup past a Rule divider (the desk, the draft).
  */
-export function DeskHead({ lockup = 28, spread, className }: { lockup?: number; spread?: boolean; className?: string }) {
+export function DeskHead({ lockup = 28, spread, className, account, name = platformName() }: {
+  lockup?: number;
+  spread?: boolean;
+  className?: string;
+  account?: ReactNode;
+  name?: string;
+}) {
   return (
     <div className={["pdh", spread && "is-spread", className].filter(Boolean).join(" ")}>
-      <span className="pdh-lockup" aria-hidden="true"><Lockup height={lockup} name={platformName()} /></span>
+      <span className="pdh-lockup" aria-hidden="true"><Lockup height={lockup} name={name} /></span>
       {spread ? null : <span className="pdh-div" aria-hidden="true" />}
-      <span className="pdh-acct"><HarborPineSymbol size={24} /><span>Harbor &amp; Pine CPA</span></span>
+      <span className="pdh-acct">{account ?? <><HarborPineSymbol size={24} /><span>Harbor &amp; Pine CPA</span></>}</span>
     </div>
   );
 }

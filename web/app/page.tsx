@@ -3,7 +3,7 @@ import "@/styles/components/home.css";
 import { SiteShell } from "@/components/site/SiteShell";
 import { ArrowLink, JsMark } from "@/components/marketing/Words";
 import { ExampleFonts } from "@/components/pictures/examples";
-import { HeroDesk } from "@/components/pictures/DeskPicture";
+import { HeroStage } from "@/components/pictures/HeroStage";
 import { TwoDoors } from "@/components/pictures/TwoDoors";
 import { TextToDraft } from "@/components/pictures/TextToDraft";
 import { PROOF_ID, ProofPicture } from "@/components/pictures/ProofPicture";
@@ -44,7 +44,10 @@ export default function Home() {
           <div className="site2-in hm-hero-grid">
             <div className="hm-hero-words">
               <p className="hm-kicker t-kicker">For CPA, payroll, fractional CFO and title firms</p>
-              <h1 id="hm-h1" className="hm-h1 t-display-xl"><span>Your client needs an LLC.</span> <span>Say yes, under your own name.</span></h1>
+              <h1 id="hm-h1" className="hm-h1 t-display-xl">
+                <span>Your client needs an LLC.</span>{" "}
+                <span>Say yes, <em>under your own name.</em></span>
+              </h1>
               <p className="hm-sub t-lede">{name} files your clients&apos; formations, EINs and payroll registrations on the official state and IRS websites, once you approve.</p>
               <div className="hm-ctas">
                 <Link className="btn2 is-action" href="/signup" data-brass-cta="">Run a free rehearsal</Link>
@@ -52,7 +55,7 @@ export default function Home() {
               </div>
               <p className="hm-note t-body">Built and run by filing professionals who take over when a filing needs a person.</p>
             </div>
-            <div className="hm-hero-pic"><HeroDesk /></div>
+            <div className="hm-hero-pic"><HeroStage name={name} proofHref={`#${PROOF_ID}`} /></div>
           </div>
         </section>
 
