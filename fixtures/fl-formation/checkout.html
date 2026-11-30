@@ -1,0 +1,112 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Florida Department of State E-Payment Processing Services</title>
+<style>[hidden]{display:none!important}.modal{position:fixed;inset:10% 20%;background:#fff;border:1px solid #333;padding:1em}</style></head>
+<body>
+<!--
+  Replica of the state's NIC card checkout (securecheckout-fl.cdc.nicusa.com/Checkout/Payment), laid out as on
+  the Nov 30 walk (docs/walks/florida-2026-11-30.md) for engine tests. Test data only; not affiliated with the
+  Florida Department of State or NIC. The card 4000000000000002 is declined; any street not ending in
+  St/Ave/Blvd/Rd/Dr brings up the Address Verification pop-up.
+-->
+<h1>Florida Department of State E-Payment Processing Services</h1>
+<ol><li>Payment Type</li><li>Customer Info</li><li>Payment Information</li><li>Submit Payment</li></ol>
+
+<h2>Transaction Detail</h2>
+<table>
+  <tr><th>SKU</th><th>Description</th><th>Unit Price</th><th>Quantity</th><th>Amount</th></tr>
+  <tr><td id="sku"></td><td>New Limited Liability Company</td><td class="amt"></td><td>1</td><td class="amt"></td></tr>
+  <tr><td colspan="4">Total</td><td class="amt"></td></tr>
+</table>
+
+<h2>Payment</h2>
+<h3>Payment Type</h3>
+<p>Credit/Debit Card</p>
+
+<section id="customer">
+  <h3>Customer Information</h3>
+  <p>Complete all required fields [ * ]</p>
+  <p><label for="country">Country *</label> <select id="country" name="Country"><option value="US" selected>United States</option><option value="CA">Canada</option></select></p>
+  <p><label for="first">First Name *</label> <input id="first" name="FirstName"> <label for="last">Last Name *</label> <input id="last" name="LastName"></p>
+  <p><label for="addr1">Address *</label> <input id="addr1" name="Address1"></p>
+  <p><label for="addr2">Address 2</label> <input id="addr2" name="Address2"></p>
+  <p><label for="city">City *</label> <input id="city" name="City"> <label for="state">State *</label>
+    <select id="state" name="State"><option value="">Select a State</option><option value="FL">FL - Florida</option><option value="NJ">NJ - New Jersey</option><option value="NY">NY - New York</option></select></p>
+  <p><label for="zip">ZIP/Postal Code *</label> <input id="zip" name="Zip"></p>
+  <p><label for="phone">Phone Number *</label> <input id="phone" name="Phone" type="tel"></p>
+  <p><label for="email">Email *</label> <input id="email" name="Email" type="email"></p>
+  <p class="err" id="err1" hidden>Please complete all required fields.</p>
+  <button type="button" id="next1">Next</button>
+</section>
+
+<div class="modal" role="dialog" id="verify" hidden>
+  <h4>Address Verification</h4>
+  <p>Select the correct address before proceeding.</p>
+  <ul><li>Changed address component</li><li>Fixed street spelling</li></ul>
+  <p><input type="radio" name="pick" id="rec" checked><label for="rec">Recommended Address</label> <span id="recAddr"></span></p>
+  <p><input type="radio" name="pick" id="ent"><label for="ent">Address Entered</label> <span id="entAddr"></span></p>
+  <button type="button" id="ok">OK</button>
+</div>
+
+<section id="pay" hidden>
+  <h3>Payment Information</h3>
+  <p>Complete all required fields [ * ]</p>
+  <p><label for="cc">Credit Card Number *</label> <input id="cc" name="CardNumber" autocomplete="off"> Credit Card Type: Mastercard, Visa, Discover, American Express</p>
+  <p><label for="mm">Expiration Month *</label> <select id="mm" name="ExpMonth"><option value="">Select a Month</option></select>
+     <label for="yy">Expiration Year *</label> <select id="yy" name="ExpYear"><option value="">Select a Year</option></select></p>
+  <p><label for="cvv">Security Code *</label> <input id="cvv" name="Cvv" autocomplete="off"></p>
+  <p><label for="noc">Name on Credit Card *</label> <input id="noc" name="NameOnCard"></p>
+  <p><input type="checkbox" id="sameaddr" name="SameAddress" checked><label for="sameaddr">Payment Address is the same as Customer Information *</label></p>
+  <p class="err" id="err2" hidden>Please complete all required fields.</p>
+  <button type="button" id="next2">Next</button>
+</section>
+
+<section id="review" hidden>
+  <h3>Payment Information</h3>
+  <p>Credit Card <span id="shown"></span></p>
+  <p>Name on Credit Card <span id="shownName"></span></p>
+  <button type="button">Cancel</button> <button type="button" id="submit">Submit Payment</button>
+</section>
+<div id="wait" hidden><h4>Please wait</h4><p>Your payment is being processed.</p><p>Please do not close your tab or window, and please do not use your browser's Back button.</p></div>
+<p class="err" id="declined" hidden>The transaction was declined. Please use a different card.</p>
+
+<script>
+  var q = new URLSearchParams(location.search);
+  var ref = q.get("ref") || "", amount = q.get("amount") || "0.00";
+  document.getElementById("sku").textContent = ref + " NEW";
+  document.querySelectorAll(".amt").forEach(function (td) { td.textContent = "$" + amount; });
+  var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var mm = document.getElementById("mm"), yy = document.getElementById("yy");
+  months.forEach(function (m, i) { var o = document.createElement("option"); o.value = String(i + 1); o.textContent = String(i + 1).padStart(2, "0") + " - " + m; mm.appendChild(o); });
+  for (var y = 2026; y <= 2036; y++) { var o = document.createElement("option"); o.value = String(y); o.textContent = String(y); yy.appendChild(o); }
+  var v = function (id) { return document.getElementById(id).value.trim(); };
+  var show = function (id, on) { document.getElementById(id).hidden = !on; };
+
+  function toPayment() { show("verify", false); show("customer", false); show("pay", true); }
+  document.getElementById("next1").onclick = function () {
+    var need = ["first", "last", "addr1", "city", "state", "zip", "phone", "email"];
+    if (need.some(function (id) { return !v(id); })) { show("err1", true); return; }
+    var entered = v("addr1") + (v("addr2") ? ", " + v("addr2") : "") + ", " + v("city") + ", " + v("state") + " " + v("zip");
+    if (/\b(St|Ave|Blvd|Rd|Dr)\.?$/i.test(v("addr1"))) { toPayment(); return; }
+    document.getElementById("entAddr").textContent = entered;
+    document.getElementById("recAddr").textContent = v("addr1") + " St" + (v("addr2") ? ", Apt " + v("addr2") : "") + ", " + v("city") + ", " + v("state") + " " + v("zip");
+    show("verify", true);
+  };
+  document.getElementById("ok").onclick = toPayment;
+  document.getElementById("next2").onclick = function () {
+    var cc = v("cc").replace(/\D/g, "");
+    if (cc.length < 13 || !v("mm") || !v("yy") || !/^\d{3,4}$/.test(v("cvv")) || !v("noc") || !document.getElementById("sameaddr").checked) { show("err2", true); return; }
+    document.getElementById("shown").textContent = "Visa ****" + cc.slice(-4) + " Exp. " + v("mm").padStart(2, "0") + "/" + v("yy");
+    document.getElementById("shownName").textContent = v("noc");
+    show("pay", false); show("review", true);
+  };
+  document.getElementById("submit").onclick = function () {
+    var cc = v("cc").replace(/\D/g, "");
+    show("wait", true);
+    setTimeout(function () {
+      show("wait", false);
+      if (cc === "4000000000000002") { show("declined", true); return; }
+      location.href = "receipt.html?" + new URLSearchParams({ ref: ref, amount: amount, last4: cc.slice(-4), name: v("noc"), customer: v("first") + " " + v("last") });
+    }, 300);
+  };
+</script>
+</body></html>

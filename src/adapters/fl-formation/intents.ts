@@ -2,13 +2,16 @@ import type { ScreenIntents } from "../../resolver/types.js";
 
 /**
  * Florida Division of Corporations (Sunbiz), domestic LLC Articles of Organization
- * (efile.sunbiz.org/llc_file.html). Walked end to end to the payment page on 2026-11-19
- * (test entry, nothing filed). No login is needed to file; payment is a credit card or a
- * prepaid Sunbiz E-file account at the final Payment Page. complete:false: a dry run stops
- * before the final payment submit, as with NJ and NY.
+ * (efile.sunbiz.org/llc_file.html). Walked to the payment page on 2026-11-19 (test entry,
+ * nothing filed), then filed and paid end to end on 2026-11-30 (a real LLC, recorded:
+ * docs/walks/florida-2026-11-30.md). No login is needed to file; payment is a credit card at
+ * the state's NIC checkout or a prepaid Sunbiz E-file account at the Payment Page.
  *
- * Flow: disclaimer (llc_file.html) -> one long form (coretype.exe) -> review (coredisp.exe)
- * -> pre-payment summary with tracking number (corefile.exe) -> Payment Page (corenrtn.exe).
+ * Flow: disclaimer (llc_file.html) -> one long form (coretype.exe) -> review (coredisp.exe;
+ * its Continue raises a browser alert, OK) -> pre-payment summary with tracking number
+ * (corefile.exe) -> Payment Page (corenrtn.exe) -> "Credit Card Payment" -> NIC checkout
+ * (securecheckout-fl.cdc.nicusa.com/Checkout/Payment): Customer Info, an Address Verification
+ * pop-up, Payment Information, Submit Payment -> receipt (/Checkout/Receipt).
  * Field labels are the exact wording captured from the live form.
  */
 export const FL_SCREENS = {
@@ -81,6 +84,8 @@ export const FL_SCREENS = {
     title: "Online Filing Information (pre-payment)",
     intents: [],
     knownUnused: ["Continue"],
+    // "The charge for your filing is: $ 125.00" follows the add-ons the filing ordered.
+    dynamicPrices: ["charge"],
   },
   payment: {
     screenKey: "fl.payment",
@@ -91,6 +96,53 @@ export const FL_SCREENS = {
       { key: "accountEmail", labels: ["E-mail Address"], kinds: ["text", "email"], required: false },
     ],
     knownUnused: ["Credit Card Payment", "Sunbiz E-file Account Payment"],
+    // "The charge amount for your Corporate filing is: $125.00" (the same words for an LLC).
+    dynamicPrices: ["charge"],
+  },
+} satisfies Record<string, ScreenIntents>;
+
+/**
+ * The state's card checkout: "Florida Department of State E-Payment Processing Services", run by NIC
+ * (Tyler) at securecheckout-fl.cdc.nicusa.com/Checkout/Payment?token=..., reached from Sunbiz's
+ * Payment Page by "Credit Card Payment". Walked with a real, paid LLC filing on 2026-11-30. One page in
+ * four steps (1 Payment Type, 2 Customer Info, 3 Payment Information, 4 Submit Payment); Payment Type
+ * comes chosen (Credit/Debit Card). The Transaction Detail table above them shows the tracking number
+ * with "NEW" (SKU), "New Limited Liability Company", the amount and a Total, so those lines differ per
+ * filing and are left out of the drift snapshot; the fee check still reads them.
+ */
+const CHECKOUT_PRICES = ["\\bnew\\b", "total"];
+export const FL_CHECKOUT = {
+  customer: {
+    screenKey: "fl.checkout.customer",
+    title: "Customer Information (state card checkout)",
+    intents: [
+      { key: "country", labels: ["Country"], kinds: ["select"], required: true, note: "United States is preselected" },
+      { key: "firstName", labels: ["First Name"], kinds: ["text"], required: true },
+      { key: "lastName", labels: ["Last Name"], kinds: ["text"], required: true },
+      { key: "street1", labels: ["Address"], kinds: ["text"], required: true },
+      { key: "street2", labels: ["Address 2"], kinds: ["text"], required: false },
+      { key: "city", labels: ["City"], kinds: ["text"], required: true },
+      { key: "state", labels: ["State"], kinds: ["select"], required: true, note: "options read \"NY - New York\"" },
+      { key: "zip", labels: ["ZIP/Postal Code"], kinds: ["text"], required: true },
+      { key: "phone", labels: ["Phone Number"], kinds: ["text", "tel"], required: true },
+      { key: "email", labels: ["Email"], kinds: ["text", "email"], required: true, note: "the payment receipt is emailed here" },
+    ],
+    knownUnused: ["Next", "Cancel"],
+    dynamicPrices: CHECKOUT_PRICES,
+  },
+  card: {
+    screenKey: "fl.checkout.card",
+    title: "Payment Information (state card checkout)",
+    intents: [
+      { key: "cardNumber", labels: ["Credit Card Number"], kinds: ["text", "tel"], required: true, note: "Visa, Mastercard, Discover, Amex; the type is detected" },
+      { key: "expMonth", labels: ["Expiration Month"], kinds: ["select"], required: true, note: "options read \"09 - September\"" },
+      { key: "expYear", labels: ["Expiration Year"], kinds: ["select"], required: true, note: "options read \"2031\"" },
+      { key: "securityCode", labels: ["Security Code"], kinds: ["text", "tel", "password"], required: true },
+      { key: "nameOnCard", labels: ["Name on Credit Card"], kinds: ["text"], required: true },
+      { key: "sameAddress", labels: ["Payment Address is the same as Customer Information"], kinds: ["checkbox"], required: true, note: "ticked by default; the billing address is the customer's" },
+    ],
+    knownUnused: ["Next", "Cancel", "Edit"],
+    dynamicPrices: CHECKOUT_PRICES,
   },
 } satisfies Record<string, ScreenIntents>;
 

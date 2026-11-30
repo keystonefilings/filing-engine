@@ -624,3 +624,14 @@ for every open issue. Decisions taken the same day:
    built for passing card numbers on (VGS or Basis Theory, to be chosen). The worker
    detokenizes a card at the payment screen, so the worker host enters PCI scope. State
    prepaid accounts (NY drawdown, FL Sunbiz E-file) stay supported wherever a customer has one.
+
+## R. Florida payment walk: a real LLC filed and paid (Nov 30)
+
+A person filed and paid a real Florida LLC on a screen recording, which mapped everything after
+Sunbiz's Payment Page: "Credit Card Payment" opens the state's NIC checkout (Customer Info, an Address
+Verification pop-up, Payment Information, Submit Payment) and its receipt (docs/walks/florida-2026-11-30.md).
+fl-formation is now complete: the irreversible click is the checkout's Submit Payment, and a live run
+counts as submitted only on the receipt naming the filing's tracking number. A dry run stops at the
+card form. New: fee display "total" (one payable amount), billing details on saved cards, the
+checkout replica in fixtures/fl-formation. Prepaid Sunbiz account payments, the profit corporation
+and the LP stay dry-run only.

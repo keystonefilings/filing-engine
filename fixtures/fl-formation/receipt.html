@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Payment Receipt Confirmation</title></head>
+<body>
+<!-- Replica of the NIC receipt (/Checkout/Receipt) as on the Nov 30 walk, for engine tests. Test data only. -->
+<h1>Florida Department of State E-Payment Processing Services</h1>
+<h2>Payment Receipt Confirmation</h2>
+<p><em>Your payment was successfully processed.</em></p>
+<h3>Transaction Summary</h3>
+<table>
+  <tr><th>Description</th><th>Amount</th></tr>
+  <tr><td>Total Payment To Division of Corporations</td><td class="amt"></td></tr>
+  <tr><td>Service Fee</td><td>$0.00</td></tr>
+  <tr><td>Total Amount Paid</td><td class="amt"></td></tr>
+</table>
+<table>
+  <tr><td id="sku"></td><td>New Limited Liability Company</td><td class="amt"></td><td>1</td><td class="amt"></td></tr>
+  <tr><td></td><td>Service Fee</td><td>$0.00</td><td></td><td>$0.00</td></tr>
+  <tr><td colspan="4">Total Amount Paid</td><td class="amt"></td></tr>
+</table>
+<h3>Customer Information</h3>
+<table>
+  <tr><th>Customer Name</th><td id="cust"></td><th>Receipt Date</th><td>11/30/2026</td></tr>
+  <tr><th>Local Reference ID</th><td id="local"></td><th>Receipt Time</th><td>10:36:56 AM EST</td></tr>
+</table>
+<h3>Payment Information</h3>
+<table>
+  <tr><th>Payment Type</th><td>Credit Card</td><th>Credit Card Number</th><td id="masked"></td></tr>
+  <tr><th>Credit Card Type</th><td>VISA</td><th>Order ID</th><td>323000001</td></tr>
+  <tr><th></th><td></td><th>Name on Credit Card</th><td id="noc"></td></tr>
+</table>
+<h3>Billing Information</h3>
+<script>
+  var q = new URLSearchParams(location.search);
+  document.getElementById("sku").textContent = q.get("ref") + " NEW";
+  document.getElementById("local").textContent = q.get("ref") + " NEW";
+  document.getElementById("cust").textContent = q.get("customer");
+  document.getElementById("masked").textContent = "******" + q.get("last4");
+  document.getElementById("noc").textContent = q.get("name");
+  document.querySelectorAll(".amt").forEach(function (td) { td.textContent = "$" + q.get("amount"); });
+</script>
+</body></html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Florida Limited Liability Company Filing</title></head>
+<body>
+<!-- Replica of Sunbiz's one-page LLC form (coretype.exe), field names as the adapter fills them. Test data only. -->
+<h1>Florida Limited Liability Company Filing</h1>
+<form method="post" action="coredisp.html">
+<h2>Filing Information</h2>
+<p>If an effective date is required for this filing, enter here
+  <label for="mm">(MM</label><input id="mm" name="eff_date_mm" size="2">
+  <label for="dd">/DD</label><input id="dd" name="eff_date_dd" size="2">
+  <label for="yy">/YYYY)</label><input id="yy" name="eff_date_yyyy" size="4"></p>
+<p>Required Filing Fees: $125.00</p>
+<p><input type="checkbox" id="cos" name="cos_num_flag"><label for="cos">Certificate of Status</label> $5.00 (Optional)</p>
+<p><input type="checkbox" id="cert" name="cert_num_flag"><label for="cert">Certified Copy</label> $30.00 (Optional)</p>
+<p><label for="name">Limited Liability Company Name</label> <input id="name" name="corp_name" size="60"></p>
+
+<h2>Principal Place of Business</h2>
+<p><label for="pa1">Address</label> <input id="pa1" name="princ_addr1"></p>
+<p><label for="pa2">Suite, Apt. #, etc.</label> <input id="pa2" name="princ_addr2"></p>
+<p><label for="pc">City,</label> <input id="pc" name="princ_city"> <label for="ps">State</label> <input id="ps" name="princ_st" size="2"></p>
+<p><label for="pz">Zip Code</label> <input id="pz" name="princ_zip" size="10"> <label for="pn">Country</label> <input id="pn" name="princ_cntry" size="2"></p>
+
+<h2>Mailing Address</h2>
+<p><input type="checkbox" id="same" name="same_addr_flag"><label for="same">Mailing address same as principal address</label></p>
+<p><label for="ma1">Address</label> <input id="ma1" name="mail_addr1"></p>
+<p><label for="ma2">Suite, Apt. #, etc.</label> <input id="ma2" name="mail_addr2"></p>
+<p><label for="mc">City,</label> <input id="mc" name="mail_city"> <label for="ms">State</label> <input id="ms" name="mail_st" size="2"></p>
+<p><label for="mz">Zip Code</label> <input id="mz" name="mail_zip" size="10"> <label for="mn">Country</label> <input id="mn" name="mail_cntry" size="2"></p>
+
+<h2>Name And Address of Registered Agent</h2>
+<p><label for="rl">Last Name</label> <input id="rl" name="ra_name_last_name"> <label for="rf">First Name</label> <input id="rf" name="ra_name_first_name">
+   <label for="ri">Initial</label> <input id="ri" name="ra_name_m_name" size="1"> <label for="rt">Title (Sr., Jr., etc.)</label> <input id="rt" name="ra_name_title_name" size="3"></p>
+<p><label for="rb">Business to serve as RA</label> <input id="rb" name="ra_name_corp_name"></p>
+<p><label for="ra1">Address</label> <input id="ra1" name="ra_addr1"></p>
+<p><label for="ra2">Suite, Apt. #, etc.</label> <input id="ra2" name="ra_addr2"></p>
+<p><label for="rc">City,</label> <input id="rc" name="ra_city"> FL</p>
+<p><label for="rz">Zip Code</label> <input id="rz" name="ra_zip" size="10"> US</p>
+<p><label for="rs">Registered Agent Signature</label> <input id="rs" name="ra_signature"></p>
+
+<h2>Any Other Provision(s) - Optional (Purpose, Statements, etc.)</h2>
+<p><label for="pur">(Maximum of 240 characters.)</label><br><textarea id="pur" name="purpose" maxlength="240"></textarea></p>
+<p>Notice of Annual Report: due January 1 to May 1; fee $138.75; late fee $400.</p>
+
+<h2>Correspondence Name And E-mail Address</h2>
+<p><label for="cn">Name</label> <input id="cn" name="ret_name"></p>
+<p><label for="ce">E-mail Address</label> <input id="ce" name="ret_email_addr"></p>
+<p><label for="cv">Re-enter E-mail Address</label> <input id="cv" name="email_addr_verify"></p>
+
+<h2>Signature of a member or an authorized representative.</h2>
+<p><label for="sig">Electronic Signature</label> <input id="sig" name="signature"></p>
+
+<h2>Name And Address of Person(s) Authorized to Manage LLC</h2>
+<p><label for="o1t">Title</label> <input id="o1t" name="off1_name_title" size="4"> (MGR, AMBR, AP or other designated title(s))</p>
+<p><label for="o1l">Last Name</label> <input id="o1l" name="off1_name_last_name"> <label for="o1f">First Name</label> <input id="o1f" name="off1_name_first_name"></p>
+<p><label for="o1e">Entity Name to serve as MGR, AMBR, AP or other designated title(s)</label> <input id="o1e" name="off1_name_corp_name"></p>
+<p><label for="o1a">Street Address</label> <input id="o1a" name="off1_name_addr1"></p>
+<p><label for="o1c">City,</label> <input id="o1c" name="off1_name_city"> <label for="o1s">State</label> <input id="o1s" name="off1_name_st" size="2"></p>
+<p><label for="o1z">Zip Code</label> <input id="o1z" name="off1_name_zip" size="10"></p>
+
+<p>Please review the filing for accuracy. If you need to make corrections, do so at this time. The filing information will be added/edited exactly as you have entered it. Once you have submitted the information, your filing cannot be updated, removed, cancelled or refunded.</p>
+<button type="submit">Continue</button> <button type="reset">Reset</button>
+</form>
+</body></html>

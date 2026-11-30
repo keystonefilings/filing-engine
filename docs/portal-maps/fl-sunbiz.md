@@ -1,5 +1,10 @@
 # FL Sunbiz: Online formation filings (Florida Division of Corporations)
 
+> **Update, Nov 30:** a real LLC was filed and paid end to end on a screen recording. The review page, summary,
+> Payment Page, the state's NIC card checkout and its receipt are now mapped: see
+> [docs/walks/florida-2026-11-30.md](../walks/florida-2026-11-30.md) and "LLC: review to receipt" below. The
+> "Hard stop" notes further down are from Nov 24 and are kept as they were.
+
 **Status:** LLC form MAPPED on screen up to its hard stop: Continue is refused without the typed registered-agent signature (and the typed electronic signature after it), so the review and payment screens were not reached. The user ticked the LLC disclaimer box themselves (Nov 24, ~16:45 UTC). Profit corp (~18:05 UTC) and LP (~18:15 UTC) forms mapped the same way, after the user ticked each disclaimer in their own Chrome. Nothing signed, submitted or paid.
 **Browser:** Claude's own cloud browser, as a guest. No sign-in.
 **Mapped:** Nov 24, 2026, UTC.
@@ -173,8 +178,23 @@ These come from the instruction pages for each form. Field order, labels and lim
 
 The instructions don't give character limits, the number of managers, officers or partners allowed, or how errors read on screen. Those need the live form.
 
+## LLC: review to receipt (filed and paid, Nov 30)
+| # | Screen | URL | What is on it | Engine step |
+|---|---|---|---|---|
+| 1 | Filing Information (review) | efile.sunbiz.org/scripts/coredisp.exe | Every value in capitals; red "cannot be updated, removed, cancelled or refunded" warning; **Continue** raises a browser alert with OK only | `fl.review` (reviewScreen) |
+| 2 | Online Filing Information (summary) | scripts/corefile.exe | "Document Tracking #:" (12 digits), "The charge for your filing is: $ 125.00", **Continue** | `fl.summary` (reads the tracking number) |
+| 3 | Payment Page | scripts/corenrtn.exe | Tracking #, "The charge amount for your Corporate filing is: $125.00", **Credit Card Payment**, prepaid account block | `fl.payment` (fee check: one total) |
+| 4 | Card checkout: Customer Info | securecheckout-fl.cdc.nicusa.com/Checkout/Payment?token=... | Transaction Detail (SKU "<tracking #> NEW", "New Limited Liability Company", Total); Country, First/Last Name, Address, Address 2, City, State, ZIP/Postal Code, Phone Number, Email; **Next**; then an Address Verification pop-up (Recommended / Entered, **OK**) | `fl.checkout.customer` |
+| 5 | Card checkout: Payment Information | same page | Credit Card Number, Expiration Month ("09 - September"), Expiration Year, Security Code, Name on Credit Card, "Payment Address is the same as Customer Information" (ticked); **Next** | `fl.checkout.card` (sensitive; fee check on Total) |
+| 6 | Card checkout: Submit Payment | same page | "Credit Card Visa ****<last 4> Exp. MM/YYYY", Name on Credit Card, **Cancel**, **Submit Payment** (irreversible), then "Please wait" | inside `fl.checkout.card` |
+| 7 | Payment Receipt Confirmation | .../Checkout/Receipt?lang=en-US | "Your payment was successfully processed.", Total Amount Paid, Local Reference ID "<tracking #> NEW", Receipt Date and Time, Order ID, masked card | `confirmSubmission`, receipt saved |
+
+Service fee at the checkout: $0.00 (no card surcharge).
+
 ## Not mapped
-- LLC: the screens after the signature stop (review, payment hand-off to Tyler, final Submit).
-- Profit corp: the screens after the signature stop.
+- LLC: the page after **Sunbiz E-file Account Payment**; the mailing-address and agent-suite field names
+  (the adapter always ticks "same as principal"; it finds the agent's suite as the field after `ra_addr1`);
+  the payment screens with add-ons ordered; what follows the receipt.
+- Profit corp: the screens after the signature stop (its checkout is presumably the same NIC page).
 - LP: the screens after the signature stop.
 - Non-profit corporation and fictitious name filings (out of scope).

@@ -1,4 +1,4 @@
-import { njAccount } from "../settings/accounts.js";
+import { flAccount, njAccount } from "../settings/accounts.js";
 import { filingKindOf } from "../settings/payments.js";
 import type { ClientCompanySettings, TenantSettings } from "../settings/schema.js";
 import { effectivePolicies } from "../settings/policies.js";
@@ -51,6 +51,7 @@ export function cardRefsForFiling(filing: FilingRecord, tenant: TenantSettings, 
   const own = effectivePolicies(tenant, client).stateFees === "own_account";
   const kind = filingKindOf(filing.request);
   if (filing.request.state === "NJ" && njAccount(tenant, client, kind).paidByPortalAccount) return []; // the NJ account's saved method pays
+  if (filing.request.state === "FL" && flAccount(tenant, client).paymentMethod === "sunbiz_account") return []; // the prepaid Sunbiz E-file account pays
   return stateFeeCards(own ? client.payments : tenant.payments, kind);
 }
 

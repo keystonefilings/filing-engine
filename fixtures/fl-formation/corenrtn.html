@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Payment Page</title></head>
+<body>
+<!-- Replica of Sunbiz's Payment Page (corenrtn.exe). Test data only. -->
+<h1>Payment Page</h1>
+<p>Document Tracking #: 300000000017</p>
+<p>The charge amount for your Corporate filing is: $125.00</p>
+<p>When your payment approval is received, we will process your filing request. When your document is filed, an e-mail confirmation will be sent to the address entered on the form.</p>
+<p>Please select one of the payment options listed below.</p>
+<form method="get" action="checkout.html">
+  <input type="hidden" name="ref" value="300000000017">
+  <input type="hidden" name="amount" value="125.00">
+  <button type="submit">Credit Card Payment</button>
+</form>
+<p>If you press the "Credit Card Payment" button from this screen, you will be sent to the payment screen to be charged for this filing.</p>
+<form method="post" action="account-paid.html">
+  <p><label for="an">Sunbiz E-file account number</label> <input id="an" name="acct_number"></p>
+  <p><label for="ap">Password</label> <input id="ap" name="acct_password" type="password"></p>
+  <p><label for="ae">E-mail Address</label> <input id="ae" name="email_addr"></p>
+  <button type="submit">Sunbiz E-file Account Payment</button>
+</form>
+<p>If you enter an account number and password and press the "Sunbiz E-file Account Payment" button from this screen, your account will be charged.</p>
+</body></html>

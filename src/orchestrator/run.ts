@@ -16,7 +16,7 @@ import { loadSupportingDocument } from "../documents/supporting.js";
 import { buildProposal, DriftReviewService } from "../drift-review/service.js";
 import type { ReviewGateService } from "../review-gate/service.js";
 import type { RegisteredAgentService } from "../registered-agents/service.js";
-import { checkLiveFees, type FeeLine } from "../fees/table.js";
+import { checkLiveFees, checkPayableTotal, type FeeLine } from "../fees/table.js";
 import type { Vault } from "../settings/vault.js";
 import { labelScore } from "../resolver/match.js";
 import { signatureForApprovedFiling } from "../signatures/apply.js";
@@ -355,7 +355,9 @@ export class RunExecutor {
   private async feeCheck(page: Page, step: ScreenStep, input: RunInput, run: RunRecord, recorder: StepRecorder): Promise<void> {
     const screen = step.screen;
     const inventory = await collectInventory(page);
-    const check = checkLiveFees(input.expectedFees, inventory.prices, input.filing.request.feeCapUsd);
+    const check = step.feeDisplay === "total"
+      ? checkPayableTotal(input.expectedFees, inventory.prices, input.filing.request.feeCapUsd)
+      : checkLiveFees(input.expectedFees, inventory.prices, input.filing.request.feeCapUsd);
     if (check.ok) {
       await recorder.record(page, screen.screenKey, "fee check: ok");
       return;

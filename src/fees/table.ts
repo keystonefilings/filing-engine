@@ -154,6 +154,8 @@ export interface FeeCheck {
 }
 
 const cents = (usd: number) => Math.round(usd * 100);
+/** A line labelled as a total ("Total", "Cart Total", NY's "TOTAL FEE" / "Total Fees"), after normalizeLabel. */
+const TOTAL_LABEL = /(^|\s)((cart|grand|order|amount) )?total( fees?| due)?$/;
 
 /**
  * Compares what the payment screen shows against the approved fee lines. Payment is allowed
@@ -167,7 +169,7 @@ export function checkLiveFees(expected: FeeLine[], live: PriceItem[], capUsd?: n
   const missing = expected.filter((e) => !live.some((p) => cents(p.amountUsd) === cents(e.amountUsd)));
   // Only a line labelled as a total ("Total", "Cart Total", NY's "TOTAL FEE" / "Total Fees"); table
   // headers that merely contain the word (NJ cart: "Description Statutory Fee Portal Admin Fee Total ...") do not count.
-  const totals = live.filter((p) => /(^|\s)((cart|grand|order|amount) )?total( fees?| due)?$/.test(normalizeLabel(p.label)));
+  const totals = live.filter((p) => TOTAL_LABEL.test(normalizeLabel(p.label)));
   const totalLine = totals.length ? totals.reduce((a, b) => (b.amountUsd > a.amountUsd ? b : a)) : undefined;
   const liveTotal = totalLine?.amountUsd;
   // One-for-one: each approved line accounts for one charge on the page. A line repeating the
@@ -204,6 +206,53 @@ export function checkLiveFees(expected: FeeLine[], live: PriceItem[], capUsd?: n
     result.reason = `payable $${payable} exceeds approved cap $${capUsd}`;
     return result;
   }
+  result.ok = true;
+  return result;
+}
+
+/**
+ * feeDisplay "total": a screen that shows one payable amount for the whole filing, not its lines.
+ * Florida shows it twice: Sunbiz's Payment Page ("The charge amount for your Corporate filing is:
+ * $125.00") and the NIC checkout ("Total $125.00"). Verified when the amount labelled as the total
+ * (or, with no total line, the only amount on the screen) equals the approved total, nothing on the
+ * screen is larger than it, and it is within the cap.
+ */
+export function checkPayableTotal(expected: FeeLine[], live: PriceItem[], capUsd?: number): FeeCheck {
+  const expectedTotal = totalUsd(expected);
+  const result: FeeCheck = { ok: false, expectedTotal, linesListed: false, missing: [], unexpected: [] };
+  const shown = live.filter((p) => p.amountUsd > 0);
+  const totals = shown.filter((p) => TOTAL_LABEL.test(normalizeLabel(p.label)));
+  if (totals.length) {
+    const differs = totals.find((t) => cents(t.amountUsd) !== cents(expectedTotal));
+    if (differs) {
+      result.liveTotal = differs.amountUsd;
+      result.reason = `live total $${differs.amountUsd} differs from approved total $${expectedTotal}`;
+      return result;
+    }
+  } else {
+    const amounts = [...new Set(shown.map((p) => cents(p.amountUsd)))];
+    if (amounts.length !== 1) {
+      result.reason = amounts.length ? `no total line, and ${amounts.length} different amounts shown` : "no payable amount shown";
+      return result;
+    }
+    if (amounts[0] !== cents(expectedTotal)) {
+      result.liveTotal = amounts[0]! / 100;
+      result.reason = `the charge shown $${result.liveTotal} differs from approved total $${expectedTotal}`;
+      return result;
+    }
+  }
+  result.liveTotal = expectedTotal;
+  const over = shown.filter((p) => cents(p.amountUsd) > cents(expectedTotal));
+  if (over.length) {
+    result.unexpected = over;
+    result.reason = `amounts above the approved total shown: ${over.map((u) => `${u.label} $${u.amountUsd}`).join(", ")}`;
+    return result;
+  }
+  if (capUsd !== undefined && cents(expectedTotal) > cents(capUsd)) {
+    result.reason = `payable $${expectedTotal} exceeds approved cap $${capUsd}`;
+    return result;
+  }
+  result.verifiedBy = "total";
   result.ok = true;
   return result;
 }
