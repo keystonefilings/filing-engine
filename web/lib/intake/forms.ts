@@ -607,7 +607,7 @@ const flLlc: FilingKind = {
     contactSection("Correspondence Name / E-mail"),
   ],
   authorizations: [flTerms, flRaAuth, { id: "fl-llc-signature", ref: "Electronic Signature (STOP)", text: "I am the authorized representative named above. I authorize the filing company to type my name as the electronic signature, I affirm the facts are true (false information is a third-degree felony under s.817.155 F.S.), and I acknowledge the annual report duty." }, flPay],
-  gaps: ["The name isn't checked for availability before filing: Sunbiz's search doesn't open for automated browsers, so the state's examiner decides."],
+  gaps: ["The name is checked against our index of Florida's records (the state's bulk data, a day or so behind) when it's loaded; the state's examiner has the last word."],
 };
 
 const flCorp: FilingKind = {

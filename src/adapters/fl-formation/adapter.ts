@@ -2,7 +2,7 @@ import type { Dialog } from "playwright";
 import { renderName, hasFlLlcEnding } from "../../domain/name.js";
 import type { Address } from "../../domain/filing.js";
 import { FL_LIMITS, flAgentFields, flLlcSignerName, flMailingAddress, parsePersonName, type PersonName } from "../../domain/fl-agent.js";
-import type { ScreenStep, SiteAdapter, StepContext, SubmissionEvidence } from "../types.js";
+import { NameUnavailable, type ScreenStep, type SiteAdapter, type StepContext, type SubmissionEvidence } from "../types.js";
 import { FL_SCREENS, FL_CORP_FORM, FL_LP_FORM, FL_CHECKOUT } from "./intents.js";
 import { flAccount } from "../../settings/accounts.js";
 import { cardRefsForFiling } from "../../payments/card-vault.js";
@@ -144,6 +144,16 @@ const paysByCard = (ctx: StepContext) => flAccount(ctx.tenant, ctx.client).payme
 const disclaimer: ScreenStep = {
   screen: FL_SCREENS.disclaimer,
   async fill(ctx) {
+    // The name first, from the index of the state's bulk data (src/fl-names): a name already on Florida's
+    // records stops the run here, before anything is entered at Sunbiz, and goes to the name-resolution flow.
+    // A check that can't run (the index not loaded) is noted; the examiner still decides.
+    if (ctx.nameCheck) {
+      const name = renderName(formation(ctx).name, "FL").nameField;
+      const r = await ctx.nameCheck(name).then((x) => x, (e: Error) => ({ error: e.message }));
+      if ("error" in r) await ctx.note(`name not checked: ${r.error}`);
+      else if (!r.available) throw new NameUnavailable(name, r.detail ?? "taken on Florida's records");
+      else await ctx.note(`name check: ${r.detail ?? "available"}`);
+    }
     // A live run that could not pay at the checkout stops here, before Sunbiz issues a tracking number.
     if (!ctx.dryRun && paysByCard(ctx)) {
       checkoutCustomer(ctx); // the card's billing details

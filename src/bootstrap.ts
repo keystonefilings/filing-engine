@@ -24,6 +24,9 @@ import type { NameCheckerRegistry } from "./name-resolution/checker.js";
 export async function bootstrap(opts: { withExecutor: boolean; workerId?: string }) {
   let store: Store = new MemoryStore();
   let queue: JobQueue = new InMemoryQueue();
+  const { MemoryFlNameIndex, PostgresFlNameIndex } = await import("./fl-names/index.js");
+  // Florida's entity names from the state's bulk data (src/fl-names); empty until the first sync.
+  let flNames: import("./fl-names/index.js").FlNameIndex = new MemoryFlNameIndex();
   if (config.databaseUrl) {
     // Shared database: the cloud tier and the fixed-IP worker meet in Postgres (store + queue).
     const { PostgresStore } = await import("./store/postgres.js");
@@ -32,6 +35,7 @@ export async function bootstrap(opts: { withExecutor: boolean; workerId?: string
     const pgStore = await PostgresStore.connect(config.databaseUrl, { cipher: Cipher.fromSpec(config.dataEncryptionKey) });
     store = pgStore;
     queue = new PgQueue(pgStore.connectionPool);
+    flNames = new PostgresFlNameIndex(pgStore.connectionPool);
   }
   // The API wakes a separate worker after queuing a filing (Fly.io); an in-process worker needs no wake.
   if (config.workerWakeUrl && !opts.withExecutor) {
@@ -56,9 +60,12 @@ export async function bootstrap(opts: { withExecutor: boolean; workerId?: string
   const generator: NameCandidateGenerator = config.anthropicApiKey
     ? new AnthropicNameGenerator({ apiKey: config.anthropicApiKey, model: config.nameGeneratorModel })
     : new StaticNameGenerator();
-  // Live state name-search (availability) runs from the fixed-IP worker and is not mapped yet;
-  // with no checker for a state, the admin sees AI options marked "not checked".
-  const nameCheckers: NameCheckerRegistry = {};
+  // Name availability per state. Florida's comes from the index of the state's bulk data (src/fl-names; the
+  // state's own search refuses automated browsers); it says so when the index isn't loaded, and a check that
+  // can't run is treated as "not checked". Other states: no checker yet, so the admin sees AI options marked
+  // "not checked".
+  const { flNameChecker } = await import("./fl-names/check.js");
+  const nameCheckers: NameCheckerRegistry = { FL: flNameChecker(flNames) };
   const nameResolution = new NameResolutionService({
     store, generator, checkers: nameCheckers, signingSecret: config.approvalSigningSecret, publicBaseUrl: config.publicBaseUrl,
     config: { ...DEFAULT_NAME_RESOLUTION_CONFIG, ttlHours: config.approvalTtlHours },
@@ -106,7 +113,7 @@ export async function bootstrap(opts: { withExecutor: boolean; workerId?: string
     partnerPrices: parsePriceMap(config.stripe.partnerPrices),
     trialDays: config.stripe.trialDays, platformTenantId: config.platformTenantId, webBaseUrl: config.webBaseUrl,
   });
-  const executor = opts.withExecutor ? new RunExecutor({ store, artifacts, harness, drift, vault, reviewGate, registeredAgents, cardVault, cardCodes }) : undefined;
+  const executor = opts.withExecutor ? new RunExecutor({ store, artifacts, harness, drift, vault, reviewGate, registeredAgents, cardVault, cardCodes, nameCheckers }) : undefined;
   const limiter = new ConcurrencyLimiter({
     "site:IRS": config.siteConcurrency.IRS, "site:NY": config.siteConcurrency.NY, "site:NJ": config.siteConcurrency.NJ,
   });
@@ -115,5 +122,5 @@ export async function bootstrap(opts: { withExecutor: boolean; workerId?: string
   const { SlackChannel } = await import("./inbound/slack.js");
   const twilio = config.twilio.accountSid ? new TwilioChannel({ store, ...config.twilio, webhookUrl: `${config.publicBaseUrl}/v1/inbound/twilio`, webBaseUrl: config.webBaseUrl }) : undefined;
   const slack = config.slack.clientId ? new SlackChannel({ store, ...config.slack, cipher, publicBaseUrl: config.publicBaseUrl, webBaseUrl: config.webBaseUrl, stateSecret: config.approvalSigningSecret }) : undefined;
-  return { store, artifacts, approvals, webhooks, queue, vault, secrets, drift, nameResolution, reviewGate, registeredAgents, notifier, email, harness, executor, service, billing, inbound, twilio, slack, agentServices };
+  return { store, artifacts, approvals, webhooks, queue, vault, secrets, drift, nameResolution, nameCheckers, flNames, reviewGate, registeredAgents, notifier, email, harness, executor, service, billing, inbound, twilio, slack, agentServices };
 }

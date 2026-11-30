@@ -202,6 +202,15 @@ export const ENDPOINTS: Endpoint[] = [
     responses: [{ status: 200, description: "Kept; the waiting filings are queued.", example: { expiresAt: "2026-11-25T16:00:00.000Z", queued: ["f_123"] } }, { status: 404, description: "No such card for state fees." }, { status: 409, description: "The card isn't held in the card vault." }, { status: 422, description: "Not a token id." }],
   },
   {
+    id: "name-availability", method: "GET", path: "/v1/name-availability", group: "Filings", auth: "api_key",
+    summary: "Is a name free in a state?",
+    description: "Florida only for now. The answer comes from our index of Florida's own records (the state's public bulk data, a day or so behind), compared the way Florida's statute compares names: a different ending, \"a\"/\"an\"/\"the\", \"and\" for \"&\", plural or possessive forms and punctuation don't make a name different. `available: false` means an active entity already has it; `detail` names it. `checked: false` means no answer (another state, or the index isn't loaded). The state's examiner has the last word. Query: `state` and `name`.",
+    responses: [
+      { status: 200, description: "The answer.", example: { state: "FL", name: "Creek 404 LLC", checked: true, available: false, detail: "taken on Florida's records: CREEK 404 LLC (L26000585740), as of 2026-11-24" } },
+      { status: 422, description: "state or name missing." },
+    ],
+  },
+  {
     id: "card-billing", method: "PUT", path: "/v1/account/payment-methods/{methodId}/billing", group: "Account", auth: "api_key",
     summary: "Set a saved card's billing details",
     description: "The cardholder as a state's card checkout asks for it: Florida's checkout takes the customer's first and last name, the card's billing address (checked by the processor), a phone number, an email for the receipt, and the name on the card. A Florida filing paid with a card that has none stops before it starts. Send `billing: null` to clear them. A firm's own card takes the same body at `/v1/client-companies/{id}/payment-methods/{methodId}/billing`. Nothing here is card data: the number and security code stay in the card vault.",

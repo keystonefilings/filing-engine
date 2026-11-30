@@ -13,7 +13,8 @@ don't buy one on that basis. What matters per portal is whether it serves the wo
 | NJ (formation, records, sign-in) | served | served | served |
 | FL Sunbiz filing | served | served | served |
 | FL payment (payment.floridados.gov, then securecheckout-fl.cdc.nicusa.com), 2026-11-30 | served to a browser (Cloudflare's check clears) | not tried | not tried |
-| FL name search (search.sunbiz.org), 2026-11-30 | refused: Cloudflare's check never clears | refused: same | not tried |
+| FL name search (search.sunbiz.org), 2026-11-30 | refused: Cloudflare's check never clears | refused: same | not tried (the engine uses the state's bulk data instead, docs/fl-name-check.md) |
+| FL bulk data (sftp.floridados.gov, SFTP port 22), 2026-11-30 | not reachable from the cloud container (no outbound port 22) | not tried | not tried: the worker needs outbound port 22 |
 | IRS EIN assistant | refused: "Access Denied" (Akamai) | served | served |
 | NY DOS (filing, public inquiry) | refused: connection closed | served, after its JavaScript check clears | public inquiry served; online filing was still titled "Loading…" when read (the wait now covers that) |
 | Missouri | refused: Cloudflare challenge | refused: Cloudflare's check did not clear (3 sessions, one waited 60 s) | served, for the first time |

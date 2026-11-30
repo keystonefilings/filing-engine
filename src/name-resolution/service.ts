@@ -78,6 +78,7 @@ export class NameResolutionService {
     const attempts: NameResolutionRecord["attempts"] = [];
     const avoid = [...avoidFull];
     let batches = 0;
+    let checkerFailed = false;
     while (options.length < this.cfg.maxOptions && batches < this.cfg.maxBatches) {
       batches++;
       const cands = await this.deps.generator.generate({
@@ -87,9 +88,11 @@ export class NameResolutionService {
       for (const baseName of cands) {
         const name = this.full(baseName, requested.designator);
         if (options.some((o) => o.name.toLowerCase() === name.toLowerCase()) || avoid.some((a) => a.toLowerCase() === name.toLowerCase())) continue;
-        if (checker) {
+        // A checker that can't run (Florida's index not loaded) counts as no checker: the options stay "not checked".
+        const r = checker ? await checker.check(name).catch(() => null) : null;
+        if (checker && !r) { checkerFailed = true; }
+        if (checker && r) {
           const at = this.now().toISOString();
-          const r = await checker.check(name);
           attempts.push({ name, available: r.available, source: "ai", at });
           avoid.push(name);
           if (!r.available) continue;
@@ -100,9 +103,9 @@ export class NameResolutionService {
         }
         if (options.length >= this.cfg.maxOptions) break;
       }
-      if (!checker) break; // without a checker we cannot verify beyond the first batch
+      if (!checker || checkerFailed) break; // without a checker we cannot verify beyond the first batch
     }
-    return { options, attempts, verified: !!checker };
+    return { options, attempts, verified: !!checker && !checkerFailed };
   }
 
   async lookup(token: string): Promise<NameResolutionRecord | null> {
@@ -152,7 +155,8 @@ export class NameResolutionService {
     const designator = decision.designator?.trim() || rec.requested.designator;
     const name = this.full(decision.baseName, designator);
     if (!checker) return { ok: false, reason: "unverifiable" }; // cannot honour "check from scratch" without a checker
-    const r = await checker.check(name);
+    const r = await checker.check(name).catch(() => null);
+    if (!r) return { ok: false, reason: "unverifiable" }; // the checker couldn't run (Florida's index not loaded)
     const attempt = { name, available: r.available, source: "custom" as const, at: decidedAt, by: decision.decidedBy };
     if (r.available) {
       const updated = await this.deps.store.updateNameResolution(rec.id, {

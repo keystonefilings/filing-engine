@@ -83,6 +83,21 @@ export const config = {
   /** "steel-only": this image ships no local browser (Dockerfile target "steel"); every site must route to Steel. */
   browsersSteelOnly: process.env.BROWSERS === "steel-only",
   dryRunDefault: env("DRY_RUN_DEFAULT", "true") === "true",
+  /**
+   * Florida's entity names from the state's bulk data (src/fl-names): the name check before a Florida filing.
+   * The state publishes the files for public use on its SFTP server; the account is on dos.fl.gov's Daily Data
+   * page. sync: the worker refreshes the index (the quarterly file when there's a new one, then each day's).
+   */
+  flNames: {
+    sync: env("FL_NAMES_SYNC", "false") === "true",
+    host: env("FL_DATA_SFTP_HOST", "sftp.floridados.gov"),
+    username: env("FL_DATA_SFTP_USER", "Public"),
+    password: process.env.FL_DATA_SFTP_PASSWORD || null,
+    /** Keep only active entities: a smaller table, no warnings about names of inactive ones. */
+    activeOnly: env("FL_NAMES_ACTIVE_ONLY", "false") === "true",
+    /** How often the worker looks for new files. */
+    everyMs: envInt("FL_NAMES_SYNC_EVERY_MS", 6 * 3_600_000),
+  },
   /** Where people reach us (decided Nov 26): named in our own account emails and staff notices. */
   supportEmail: env("SUPPORT_EMAIL", "hello@cofile.app"),
   /** Where staff are told to place or cancel registered agent orders by hand (decision 9). */

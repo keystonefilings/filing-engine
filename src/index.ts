@@ -17,7 +17,7 @@ exitOnStartupProblems("api");
 const sys = await bootstrap({ withExecutor: config.workerEnabled, workerId: process.env.WORKER_ID ?? "api-inprocess" });
 const app = buildServer({
   service: sys.service, approvals: sys.approvals, store: sys.store, artifacts: sys.artifacts, publicBaseUrl: config.publicBaseUrl,
-  nameResolution: sys.nameResolution, reviewGate: sys.reviewGate,
+  nameResolution: sys.nameResolution, nameCheckers: sys.nameCheckers, reviewGate: sys.reviewGate,
   apiKeys: parseApiKeys(process.env.API_KEYS, config.production),
   staffKeys: parseStaffKeys(process.env.STAFF_API_KEYS, config.production),
   // Dashboard session keys are signed with the approval-link secret (domain-separated).

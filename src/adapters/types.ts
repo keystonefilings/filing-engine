@@ -53,6 +53,11 @@ export interface StepContext {
   signatureForForm(signatureId: string | undefined, signerName: string): Promise<{ ok: true; png: Buffer } | { ok: false; reason: string }>;
   /** A supporting document this filing's client company uploaded (documents/supporting.ts), or why it can't be used. */
   supportingDocument(id: string, kind: SupportingDocumentKind): Promise<{ ok: true; body: Buffer } | { ok: false; reason: string }>;
+  /**
+   * Whether a name is free in this site's state, when a check is wired (Florida: the index of the state's bulk
+   * data). Throws when the check can't run (e.g. the index isn't loaded yet).
+   */
+  nameCheck?(name: string): Promise<{ available: boolean; detail?: string }>;
   /** Expected fee lines for this filing (from the approved table). */
   expectedFees: FeeLine[];
   feeCapUsd?: number;

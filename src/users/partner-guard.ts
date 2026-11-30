@@ -39,6 +39,7 @@ const RULES: Record<string, Rule> = {
   "POST /v1/auth/change-password": async () => true,
   "POST /v1/auth/sign-out": async () => true,
   "GET /v1/portals": async () => true,
+  "GET /v1/name-availability": async () => true,
   "GET /v1/events": async () => true,
   "POST /v1/filings": bodyFirm,
   "GET /v1/filings": forceQueryFirm,

@@ -49,6 +49,8 @@ export interface ApiDeps {
   publicBaseUrl: string;
   /** Beta admin flows; absent on tiers that do not run them. */
   nameResolution?: NameResolutionService;
+  /** Name availability by state (GET /v1/name-availability); Florida's from the state's bulk data. */
+  nameCheckers?: import("../name-resolution/checker.js").NameCheckerRegistry;
   reviewGate?: ReviewGateService;
   /** Caller API keys: key -> tenantId. Production: hashed keys in the database. */
   apiKeys: Record<string, string>;
@@ -286,6 +288,24 @@ export function buildServer(deps: ApiDeps): FastifyInstance {
   app.get("/v1/schema/filing-request", async (_req, reply) => {
     requestSchema ??= z.toJSONSchema(FilingRequest, { io: "input", unrepresentable: "any" });
     return reply.header("cache-control", "public, max-age=3600").send(requestSchema);
+  });
+
+  // Whether a name is free in a state, where a check is wired (Florida: the index of the state's bulk data).
+  app.get("/v1/name-availability", async (req, reply) => {
+    const auth = await authOf(req);
+    if (!auth) return reply.code(401).send({ error: "invalid api key" });
+    const q = req.query as { state?: string; name?: string };
+    const state = String(q.state ?? "").toUpperCase();
+    const name = String(q.name ?? "").trim().slice(0, 200);
+    if (!name || !/^[A-Z]{2}$/.test(state)) return reply.code(422).send({ error: "give state (e.g. FL) and name" });
+    const checker = deps.nameCheckers?.[state as keyof NonNullable<ApiDeps["nameCheckers"]>];
+    if (!checker) return { state, name, checked: false, reason: `no name check for ${state} yet` };
+    try {
+      const r = await checker.check(name);
+      return { state, name, checked: true, available: r.available, detail: r.detail };
+    } catch (e) {
+      return { state, name, checked: false, reason: (e as Error).message };
+    }
   });
 
   // V35: cancel before anything has started at the state.

@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { startFixtureServer } from "../fixtures/serve.js";
-import { RunExecutor } from "../src/orchestrator/run.js";
+import { RunExecutor, type RunDeps } from "../src/orchestrator/run.js";
+import { MemoryFlNameIndex } from "../src/fl-names/index.js";
+import { flNameChecker } from "../src/fl-names/check.js";
+import { flNameKey } from "../src/fl-names/records.js";
 import { BrowserHarness } from "../src/browser/harness.js";
 import { FsArtifactStore } from "../src/artifacts/store.js";
 import { DriftReviewService } from "../src/drift-review/service.js";
@@ -79,7 +82,7 @@ async function storeWith(card?: { token: string; billing?: boolean }) {
   return store;
 }
 
-async function run(store: MemoryStore, dryRun: boolean, tenantOver: Partial<TenantSettings> = {}, request = flRequest()) {
+async function run(store: MemoryStore, dryRun: boolean, tenantOver: Partial<TenantSettings> = {}, request = flRequest(), deps: Partial<RunDeps> = {}) {
   const now = new Date().toISOString();
   const filing: FilingRecord = {
     id: randomUUID(), tenantId: "keystone", clientCompanyId: "acme-cpa", idempotencyKey: `idem-${Math.random()}`,
@@ -88,7 +91,7 @@ async function run(store: MemoryStore, dryRun: boolean, tenantOver: Partial<Tena
   await store.createFiling(filing);
   const executor = new RunExecutor({
     store, artifacts, harness, drift: new DriftReviewService(store), vault: { getCredential: async () => null },
-    firstObservationPolicy: "accept", cardVault: vault,
+    firstObservationPolicy: "accept", cardVault: vault, ...deps,
   });
   reads.length = 0;
   const outcome = await executor.execute({
@@ -204,6 +207,28 @@ describe("Florida LLC through the state's card checkout (Nov 30 walk)", () => {
     expect(dom).toContain("<li>ra_signature = TESSA AGENTSSON</li>");
     expect(dom).toContain("<li>signature = DANA FIELDS</li>");
     expect(dom).not.toContain("ra_name_corp_name");
+  });
+
+  it("a name already on Florida's records stops the run before anything is entered at Sunbiz", async () => {
+    const index = new MemoryFlNameIndex();
+    await index.upsert([{ docNumber: "L26000000777", name: "EVERGLADE HARBOUR VENTURE, L.L.C.", key: flNameKey("Everglade Harbor Ventures LLC"), status: "A", filingType: "FLAL" }]);
+    await index.setMeta({ baselineAt: "2026-10-05T06:00:00Z", dailyThrough: "20261127" });
+    const { outcome, steps, intents } = await run(await storeWith({ token: GOOD }), true, {}, flRequest(), { nameCheckers: { FL: flNameChecker(index) } });
+    expect(outcome.kind).toBe("name_unavailable");
+    if (outcome.kind === "name_unavailable") expect(outcome.requestedName.name).toBe("Everglade Harbor Ventures LLC");
+    expect(steps.map((s) => s.screenKey).filter((k) => k !== "fl.disclaimer")).toEqual([]); // never past the first screen
+    expect(intents).toHaveLength(0);
+  });
+
+  it("a free name is noted and the run goes on; an index not loaded yet is noted too", async () => {
+    const index = new MemoryFlNameIndex();
+    await index.setMeta({ baselineAt: "2026-10-05T06:00:00Z", dailyThrough: "20261127" });
+    const free = await run(await storeWith({ token: GOOD }), true, {}, flRequest(), { nameCheckers: { FL: flNameChecker(index) } });
+    expect(free.outcome.kind).toBe("dry_run_stop");
+    expect(free.notes.some((n) => n.startsWith("name check: no entity on Florida's records"))).toBe(true);
+    const unloaded = await run(await storeWith({ token: GOOD }), true, {}, flRequest(), { nameCheckers: { FL: flNameChecker(new MemoryFlNameIndex()) } });
+    expect(unloaded.outcome.kind).toBe("dry_run_stop");
+    expect(unloaded.notes.some((n) => n.startsWith("name not checked: Florida's name index hasn't been loaded"))).toBe(true);
   });
 
   it("files LLCs for real; the corporation and LP stay dry runs; all three pay with a card", () => {
