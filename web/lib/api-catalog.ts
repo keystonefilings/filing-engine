@@ -202,6 +202,34 @@ export const ENDPOINTS: Endpoint[] = [
     responses: [{ status: 200, description: "Kept; the waiting filings are queued.", example: { expiresAt: "2026-11-25T16:00:00.000Z", queued: ["f_123"] } }, { status: 404, description: "No such card for state fees." }, { status: 409, description: "The card isn't held in the card vault." }, { status: 422, description: "Not a token id." }],
   },
   {
+    id: "name-availability", method: "GET", path: "/v1/name-availability", group: "Filings", auth: "api_key",
+    summary: "Is a name free in a state?",
+    description: "Florida only for now. The answer comes from our index of Florida's own records (the state's public bulk data, a day or so behind), compared the way Florida's statute compares names: a different ending, \"a\"/\"an\"/\"the\", \"and\" for \"&\", plural or possessive forms and punctuation don't make a name different. `available: false` means an active entity already has it; `detail` names it. `caution: true` (with `available: true`) means only an inactive entity has it, which the examiner may still count. `checked: false` means no answer (another state, or the index isn't loaded). The state's examiner has the last word. Query: `state` and `name`.",
+    responses: [
+      { status: 200, description: "The answer.", example: { state: "FL", name: "Creek 404 LLC", checked: true, available: false, detail: "taken on Florida's records: CREEK 404 LLC (L26000585740), as of 2026-11-24" } },
+      { status: 422, description: "state or name missing." },
+    ],
+  },
+  {
+    id: "name-suggestions", method: "POST", path: "/v1/name-suggestions", group: "Filings", auth: "api_key",
+    summary: "A few free alternatives to a name",
+    description: "Florida only for now. Give the distinctive part of the name (`baseName`), its ending (`designator`, e.g. \"LLC\") and, if you have it, the business `purpose`; alternatives are proposed from those and each is checked the way `GET /v1/name-availability` checks a name. Only names that are clear are returned (not ones free only because an inactive entity had them), up to `count` (3 by default, 5 at most); the list can be shorter, or empty. `checked: false` means no answer (another state, or the index isn't loaded). The same request within 15 minutes gets the same answer. Limited to 20 requests a minute per account.",
+    body: "{ state, baseName, designator?, purpose?, count? }", bodyExample: { state: "FL", baseName: "Creek 404", designator: "LLC", purpose: "Residential rental property" },
+    responses: [
+      { status: 200, description: "The free alternatives.", example: { state: "FL", checked: true, suggestions: [{ baseName: "Creekside Rentals", name: "Creekside Rentals LLC", detail: "no entity on Florida's records with a name Florida treats as the same, as of 2026-11-24" }] } },
+      { status: 422, description: "state or baseName missing, or a field too long." },
+      { status: 429, description: "Too many requests; try again in a minute." },
+    ],
+  },
+  {
+    id: "card-billing", method: "PUT", path: "/v1/account/payment-methods/{methodId}/billing", group: "Account", auth: "api_key",
+    summary: "Set a saved card's billing details",
+    description: "The cardholder as a state's card checkout asks for it: Florida's checkout takes the customer's first and last name, the card's billing address (checked by the processor), a phone number, an email for the receipt, and the name on the card. A Florida filing paid with a card that has none stops before it starts. Send `billing: null` to clear them. A firm's own card takes the same body at `/v1/client-companies/{id}/payment-methods/{methodId}/billing`. Nothing here is card data: the number and security code stay in the card vault.",
+    body: "{ billing: { nameOnCard, firstName, lastName, address: { street1, street2?, city, state, zip }, phone, email } | null }",
+    bodyExample: { billing: { nameOnCard: "Your Filing Co Inc", firstName: "Pat", lastName: "Payer", address: { street1: "77 Harbor St", street2: "Apt 4B", city: "Brooklyn", state: "NY", zip: "11201" }, phone: "2125550100", email: "billing@yourfiling.example" } },
+    responses: [{ status: 200, description: "Saved; the card as it is now.", example: { method: { id: "card-1a2b3c4d", label: "Company Visa", provider: "basis_theory", last4: "4242", purpose: "state_fees", billing: { nameOnCard: "Your Filing Co Inc", firstName: "Pat", lastName: "Payer", address: { street1: "77 Harbor St", city: "Brooklyn", state: "NY", zip: "11201" }, phone: "2125550100", email: "billing@yourfiling.example" } } } }, { status: 404, description: "No such card." }, { status: 422, description: "A field is missing or not valid (a 5- or 9-digit ZIP, a US state, an email)." }],
+  },
+  {
     id: "billing", method: "GET", path: "/v1/account/billing", group: "Account", auth: "api_key",
     summary: "Your subscription",
     description: "Plan, price and status of the subscription that pays for live filings. `price` comes from the plan in Stripe and is null until one is set. With billing required, creating a live filing without a subscription in good standing (active, trialing or past_due) returns 402; rehearsals are always free. Subscribe and manage billing in the dashboard.",

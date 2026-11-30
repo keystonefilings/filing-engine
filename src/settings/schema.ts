@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Address, ApprovalRecipient, Contact, EinMode, Person } from "../domain/filing.js";
+import { Address, ApprovalRecipient, Contact, EinMode, Person, RegisteredAgent } from "../domain/filing.js";
 import { FirmPolicyAnswers } from "./policies.js";
 import { PaymentSettings } from "./payments.js";
 import { FONT_CHOICES } from "./fonts.js";
@@ -17,7 +17,7 @@ export const TenantSettings = z.object({
   filer: Person.optional(),
   signer: Person.optional(),
   /** Legacy single registered agent; the per-state provisioning below supersedes it. */
-  registeredAgent: Person.optional(),
+  registeredAgent: RegisteredAgent.optional(),
   /**
    * Enterprise registered-agent provisioning. When a client asks the filing company to
    * provide the agent, this decides how:
@@ -30,7 +30,7 @@ export const TenantSettings = z.object({
     defaultProvisioning: z.enum(["self", "third_party"]).optional(),
     selfByState: z.record(
       z.string().regex(/^[A-Z]{2}$/),
-      z.object({ name: z.string().min(1), address: Address, email: z.string().email().optional() }),
+      RegisteredAgent.pick({ name: true, address: true, email: true, kind: true, signerName: true }).required({ address: true }),
     ).default({}),
     thirdParty: z.object({
       /** A label/id for this tenant's provider (e.g. "registered_agents_inc", "northwest"). */
@@ -42,7 +42,7 @@ export const TenantSettings = z.object({
       /** (a) Static per-state agents: a flat arrangement with no live API. */
       agents: z.record(
         z.string().regex(/^[A-Z]{2}$/),
-        z.object({ name: z.string().min(1), address: Address, email: z.string().email().optional() }),
+        RegisteredAgent.pick({ name: true, address: true, email: true, kind: true, signerName: true }).required({ address: true }),
       ).optional(),
       /** (b) A declaratively configured HTTP API adapter — any provider. */
       http: z.object({
@@ -205,8 +205,8 @@ export const ClientCompanySettings = z.object({
    */
   stateRoles: z.partialRecord(z.enum(["NY", "NJ", "FL", "MO"]), StateRoleSettings).optional(),
   /** V22: the firm's own registered agent per state, used when a filing names none. */
-  registeredAgentsByState: z.object({ NY: Person.optional(), NJ: Person.optional(), FL: Person.optional(), MO: Person.optional() }).optional(),
-  registeredAgent: Person.optional(),
+  registeredAgentsByState: z.object({ NY: RegisteredAgent.optional(), NJ: RegisteredAgent.optional(), FL: RegisteredAgent.optional(), MO: RegisteredAgent.optional() }).optional(),
+  registeredAgent: RegisteredAgent.optional(),
   /** This firm's default registered-agent choice for its filings: none, bring its own, or let the filing company provide it. */
   registeredAgentChoice: z.enum(["none", "client_provided", "filing_company"]).optional(),
   /** This firm's completeness config, overlaid on the service company's (same shape). */

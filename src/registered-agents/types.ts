@@ -19,6 +19,10 @@ export interface RegisteredAgentDetails {
   name: string;
   address: Address;
   email?: string;
+  /** A person or a business (Florida asks which); inferred from the name when absent. */
+  kind?: "individual" | "business";
+  /** Florida: the person who types the agent's signature (for a business, someone signing for it). */
+  signerName?: string;
 }
 
 export interface ResolvedRegisteredAgent {

@@ -129,6 +129,16 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .92re
 .field-row.n3 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
 @media (max-width: 560px) { .field-row.n2, .field-row.n3 { grid-template-columns: minmax(0, 1fr); } }
 .same-as { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+/* A card's cardholder and billing address (AddCard, and under each saved card) */
+fieldset.card-billing { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.card-billing .field { min-width: 0; }
+fieldset.card-billing :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+fieldset.card-billing > legend { padding: 0; margin-bottom: 8px; }
+details.card-billing-editor { margin: 4px 0 0; }
+details.card-billing-editor > summary { cursor: pointer; }
+details.card-billing-editor > summary u { color: var(--link, var(--accent)); }
+.card-billing-body { display: grid; gap: 12px; padding-top: 12px; max-width: 560px; }
+.card-billing-body > .btn { justify-self: start; }
 
 /* Setup guide and pickers */
 .steps-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -151,3 +161,13 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .92re
 .beta-banner strong { color: #8A5A00; font-weight: 600; }
 .beta-banner a { color: inherit; text-decoration: underline; }
 }
+
+/* The intake form's name check (lib/name-check-view.ts): one line under the name; nothing at all until there's an answer. */
+.name-check { margin: 6px 0 14px; font-size: .92rem; line-height: 1.35; color: var(--muted, inherit); }
+.name-check:empty { margin: 0; }
+.name-check.ok { color: var(--ok); }
+.name-check.warn { color: var(--warn); }
+.name-check.bad { color: var(--bad); font-weight: 600; }
+/* Free alternatives under a taken name: a line, then one button per name; picking one puts it in the name box. */
+.name-suggest { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -6px 0 14px; }
+.name-suggest:empty { margin: 0; }

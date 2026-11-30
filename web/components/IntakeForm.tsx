@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { US_STATES, type Field, type FilingKind, type Group, type Item, type Note } from "@/lib/intake/forms";
+import type { Field, FilingKind, Group, Item, Note } from "@/lib/intake/forms";
+import { US_STATES } from "@/lib/intake/states";
 import { AUTH_PREFIX, visibility, type Raw } from "@/lib/intake/build";
 import { NEW_SIGNATURE } from "@/lib/intake/signature-field";
 import { ADDRESS_PARTS, addressBlocks, planSections, type Block } from "@/lib/intake/simplify";
 import { SignaturePad } from "./SignaturePad";
 import { FirmRule } from "./ui/Sheet";
+import { NAME_PATHS, nameCheckState, nameCheckView, proposedName, takenNameIssue, wantsSuggestions, type NameCheckResult, type NameSuggestion, type NameSuggestionsResult, type SuggestInput } from "@/lib/name-check-view";
+
+const NameSuggestions = lazy(() => import("./NameSuggestions"));
 
 export type IntakeResult =
   | { ok: true; redirectTo?: string; message?: string; title?: string }
@@ -32,6 +36,16 @@ interface Props {
   filerName?: string;
   /** On a client's own page (a public firm page or a client link), the firm's name; unset on the firm's portal. */
   forClient?: string;
+  /**
+   * Whether a name is free in a state (lib/name-check.ts, one server action per kind of page). The form asks it as
+   * the name is typed, for the forms that have a check (Florida formations), and says what it found under the name.
+   */
+  checkName?: (state: string, name: string) => Promise<NameCheckResult>;
+  /**
+   * A few free alternatives to a name (lib/name-check.ts). Asked once per name, when the check finds it taken (or
+   * free only because an inactive entity had it), with the name's ending and the business purpose if given.
+   */
+  suggestNames?: (state: string, input: SuggestInput) => Promise<NameSuggestionsResult>;
 }
 
 /**
@@ -68,7 +82,7 @@ function initialState(kind: FilingKind, prefill: Record<string, string> = {}): {
   return { values, groups, next, prefill: mapped };
 }
 
-export function IntakeForm({ kind, nonce, action, submitLabel = "Create the proof", footnote, signatures = [], consentText, prefill, filerName, forClient, feeNoteAbove }: Props) {
+export function IntakeForm({ kind, nonce, action, submitLabel = "Create the proof", footnote, signatures = [], consentText, prefill, filerName, forClient, feeNoteAbove, checkName, suggestNames }: Props) {
   const router = useRouter();
   const init = useMemo(() => initialState(kind, prefill), [kind, prefill]);
   const startValues = init.prefill;
@@ -96,6 +110,68 @@ export function IntakeForm({ kind, nonce, action, submitLabel = "Create the proo
     errorRef.current?.focus({ preventScroll: true });
     errorRef.current?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
   }, [result]);
+
+  // The name check: half a second after the name stops changing, one answer per name (kept for the page's life).
+  const checkState = useMemo(() => (checkName ? nameCheckState(kind) : null), [checkName, kind]);
+  const name = checkState ? proposedName(values) : null;
+  const [nameCheck, setNameCheck] = useState<{ name: string; result: NameCheckResult | "pending" } | null>(null);
+  const checked = useRef(new Map<string, NameCheckResult>());
+  const asked = useRef(0);
+  const warnedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!checkName || !checkState || !name) { setNameCheck(null); return; }
+    const known = checked.current.get(name);
+    if (known) { setNameCheck({ name, result: known }); return; }
+    const ask = ++asked.current;
+    const timer = setTimeout(() => {
+      setNameCheck({ name, result: "pending" });
+      checkName(checkState, name).catch((): NameCheckResult => ({ checked: false })).then((r) => {
+        checked.current.set(name, r);
+        if (ask === asked.current) setNameCheck({ name, result: r });
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [checkName, checkState, name]);
+  const takenName = nameCheck && nameCheck.result !== "pending" && nameCheck.result.checked && !nameCheck.result.available && nameCheck.name === name ? name : null;
+  // The hold on a taken name is about that name only: once the name changes, its message goes.
+  useEffect(() => {
+    const w = warnedFor.current;
+    if (!w || name === w) return;
+    setResult((r) => (r && !r.ok && r.issues.length === 1 && r.issues[0]!.message === takenNameIssue(w) ? null : r));
+  }, [name]);
+
+  // Free alternatives, once the check finds the name taken (or close to an inactive one): NameSuggestions, loaded then.
+  const settled = nameCheck && nameCheck.name === name && nameCheck.result !== "pending" ? nameCheck.result : null;
+  const wantAlternatives = !!suggestNames && !!checkState && !!name && wantsSuggestions(settled);
+  /** Puts a suggestion in the name box; it was found free moments ago, so that answer shows at once. */
+  const pickSuggestion = (sug: NameSuggestion, check: NameCheckResult) => {
+    const box = formRef.current?.elements.namedItem(NAME_PATHS.base) as HTMLInputElement | null;
+    if (box) { box.value = sug.baseName; box.focus(); }
+    const next = { ...values, [NAME_PATHS.base]: sug.baseName };
+    const full = proposedName(next);
+    if (full) checked.current.set(full, check);
+    setValues((p) => ({ ...p, [NAME_PATHS.base]: sug.baseName }));
+  };
+
+  const nameStatus = () => {
+    if (!checkState) return null;
+    const view = nameCheck?.result === "pending" ? { tone: "muted" as const, text: "Checking Florida's records…" } : nameCheck && nameCheck.name === name ? nameCheckView(nameCheck.result) : null;
+    // Always there for Florida forms, so a screen reader hears each answer as it comes.
+    return (
+      <Fragment key="name-check">
+        <p id="name-check-status" className={`name-check${view ? ` ${view.tone}` : ""}`} role="status" aria-live="polite">{view?.text ?? ""}</p>
+        {suggestNames ? (
+          <div className="name-suggest" aria-live="polite">
+            {wantAlternatives && checkState && name ? (
+              <Suspense fallback={null}>
+                <NameSuggestions state={checkState} name={name} values={values} suggest={suggestNames} onPick={pickSuggestion} />
+              </Suspense>
+            ) : null}
+          </div>
+        ) : null}
+      </Fragment>
+    );
+  };
 
   /** Copies an address already entered into another one ("Same as"). */
   const copyAddress = (from: string, to: string) => {
@@ -173,6 +249,12 @@ export function IntakeForm({ kind, nonce, action, submitLabel = "Create the proo
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // A name already taken on the state's records: say so once; sending again files it as it is.
+    if (takenName && warnedFor.current !== takenName) {
+      warnedFor.current = takenName;
+      setResult({ ok: false, error: "Check the name before sending.", issues: [{ path: NAME_PATHS.base, message: takenNameIssue(takenName) }] });
+      return;
+    }
     const fd = new FormData(e.currentTarget);
     start(async () => {
       const r = await action(fd);
@@ -213,7 +295,8 @@ export function IntakeForm({ kind, nonce, action, submitLabel = "Create the proo
     const issue = fieldIssues.get(name);
     // Decision 38: an answer the form filled in (the firm's saved agent) is marked until someone changes it.
     const filled = startValues[name] !== undefined && (values[name] ?? startValues[name]) === startValues[name];
-    const common = { id, name, disabled: !shown, "aria-required": f.required === true ? true : undefined, "aria-invalid": issue ? true : undefined, "aria-describedby": f.help || issue ? `${id}-help` : undefined, "data-filled": filled ? "" : undefined };
+    const describedBy = [f.help || issue ? `${id}-help` : "", checkState && name === NAME_PATHS.base ? "name-check-status" : ""].filter(Boolean).join(" ");
+    const common = { id, name, disabled: !shown, "aria-required": f.required === true ? true : undefined, "aria-invalid": issue ? true : undefined, "aria-describedby": describedBy || undefined, "data-filled": filled ? "" : undefined };
     const label = <>{f.label}{f.required === true ? <span className="req" aria-hidden>*</span> : null}</>;
     let control: React.ReactNode;
     switch (f.type) {
@@ -360,8 +443,13 @@ export function IntakeForm({ kind, nonce, action, submitLabel = "Create the proo
     return field;
   };
 
+  /** The block the name check's answer goes under: the one with the name's ending, else the name itself. */
+  const nameAnchor = kind.sections.some((s) => s.items.some((it) => it.kind === "field" && it.path === NAME_PATHS.designator)) ? NAME_PATHS.designator : NAME_PATHS.base;
   const renderBlock = (b: Block, k: number) => {
-    if (b.kind === "item") return renderItem(b.item, k);
+    if (b.kind === "item") {
+      const item = renderItem(b.item, k);
+      return b.item.kind === "field" && b.item.path === nameAnchor && checkState ? <div key={`name-${b.item.path}`}>{item}{nameStatus()}</div> : item;
+    }
     const shown = b.fields.some((f) => vis.top.has(f.path));
     const first = b.fields[0];
     const copy = first.path.endsWith(".street1") && shown ? sameAs(first.path) : null;
@@ -369,6 +457,7 @@ export function IntakeForm({ kind, nonce, action, submitLabel = "Create the proo
       <div key={`row-${first.path}`} hidden={!shown}>
         {copy}
         <div className={`field-row n${b.fields.length}`}>{b.fields.map((f, i) => renderItem(f, i))}</div>
+        {b.fields.some((f) => f.path === nameAnchor) ? nameStatus() : null}
       </div>
     );
   };

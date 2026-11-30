@@ -173,7 +173,11 @@ export async function saveAgents(slug: string, _prev: AgentsState, fd: FormData)
     if (!name) { agents[st] = null; continue; }
     const street1 = text(fd, `${st}.street1`, 120), city = text(fd, `${st}.city`, 80), zip = text(fd, `${st}.zip`, 10);
     if (!street1 || !city || !/^\d{5}(-\d{4})?$/.test(zip)) return { error: `Fill in the ${st} agent's street, city and ZIP, or leave its name empty.` };
-    agents[st] = { name, ...(text(fd, `${st}.email`) ? { email: text(fd, `${st}.email`) } : {}), address: { street1, ...(text(fd, `${st}.street2`, 120) ? { street2: text(fd, `${st}.street2`, 120) } : {}), city, state: st, zip } };
+    // Florida: whether the agent is a business, and the person who types its signature (a business needs one).
+    const kind = text(fd, `${st}.kind`), signerName = text(fd, `${st}.signerName`, 40);
+    if (st === "FL" && kind === "business" && !signerName) return { error: "Name the person who signs for the Florida agent: Florida's form needs a person's name even when the agent is a business." };
+    agents[st] = { name, ...(text(fd, `${st}.email`) ? { email: text(fd, `${st}.email`) } : {}),
+      ...(st === "FL" && (kind === "business" || kind === "individual") ? { kind } : {}), ...(st === "FL" && signerName ? { signerName } : {}), address: { street1, ...(text(fd, `${st}.street2`, 120) ? { street2: text(fd, `${st}.street2`, 120) } : {}), city, state: st, zip } };
   }
   try {
     await engine(session.apiKey, `/v1/client-companies/${encodeURIComponent(session.clientCompanyId)}/profile`, { method: "PUT", body: { registeredAgents: agents } });

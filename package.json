@@ -13,7 +13,8 @@
     "walk": "tsx tools/walk-recorder.ts",
     "probe-sites": "tsx tools/probe-sites.ts",
     "steel-login": "tsx tools/steel-login.ts",
-    "check-deploy": "tsx tools/check-deploy.ts"
+    "check-deploy": "tsx tools/check-deploy.ts",
+    "fl-names": "tsx tools/fl-names.ts"
   },
   "keywords": [],
   "author": "",
@@ -25,12 +26,16 @@
     "pg": "^8.23.1",
     "playwright": "1.63.0",
     "sharp": "0.35.5",
+    "ssh2-sftp-client": "^12.1.1",
     "tsx": "^4.23.15",
+    "unzipper": "^0.12.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
+    "@types/ssh2-sftp-client": "^9.0.6",
+    "@types/unzipper": "^0.10.11",
     "embedded-postgres": "17.11.0-beta.19",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"

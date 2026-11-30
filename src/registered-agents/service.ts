@@ -5,6 +5,11 @@ import type { RegisteredAgentProvider } from "./provider.js";
 import { StaticRegisteredAgentProvider, ConfigurableHttpAgentProvider } from "./provider.js";
 import type { RegisteredAgentChoice, RegisteredAgentDetails, ResolvedRegisteredAgent } from "./types.js";
 
+/** The agent as the form takes it: name, address and email, and for Florida whether it's a business and who signs for it. */
+function agentDetails(a: { name: string; address: RegisteredAgentDetails["address"]; email?: string; kind?: "individual" | "business"; signerName?: string }): RegisteredAgentDetails {
+  return { name: a.name, address: a.address, ...(a.email ? { email: a.email } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.signerName ? { signerName: a.signerName } : {}) };
+}
+
 /**
  * Formation states that require a registered agent. NY is not here: NY LLCs designate the
  * Secretary of State as agent for process, so "none" is valid there.
@@ -39,7 +44,7 @@ export class RegisteredAgentService {
     if (tp.agents && Object.keys(tp.agents).length) {
       const table: Record<string, { agent: RegisteredAgentDetails; amountUsd: number }> = {};
       for (const [st, a] of Object.entries(tp.agents)) {
-        table[st] = { agent: { name: a.name, address: a.address, email: a.email }, amountUsd: tp.cachedPricing?.[st] ?? 0 };
+        table[st] = { agent: agentDetails(a), amountUsd: tp.cachedPricing?.[st] ?? 0 };
       }
       return new StaticRegisteredAgentProvider(tp.provider, table, tp.cachedPricing);
     }
@@ -67,9 +72,9 @@ export class RegisteredAgentService {
 
   private selfAgent(tenant: TenantSettings, state: string): RegisteredAgentDetails | null {
     const rec = tenant.registeredAgentProvisioning?.selfByState?.[state];
-    if (rec) return { name: rec.name, address: rec.address, email: rec.email };
+    if (rec) return agentDetails(rec);
     const legacy = tenant.registeredAgent;
-    if (legacy?.address) return { name: legacy.name, address: legacy.address, email: legacy.email };
+    if (legacy?.address) return agentDetails({ ...legacy, address: legacy.address });
     return null;
   }
 
@@ -92,7 +97,7 @@ export class RegisteredAgentService {
       const a = req.formation?.registeredAgent ?? client.registeredAgentsByState?.[state as "NY" | "NJ" | "FL" | "MO"] ?? client.registeredAgent;
       if (!a?.address) throw new Error("client-provided registered agent is missing a name or address");
       if (a.address.state !== state) throw new Error(`the registered agent address must be in ${state}`);
-      return { source: "client_provided", agent: { name: a.name, address: a.address, email: a.email } };
+      return { source: "client_provided", agent: agentDetails({ ...a, address: a.address }) };
     }
 
     // filing_company: the filing company handles it, self (case 2) or third-party (case 3).

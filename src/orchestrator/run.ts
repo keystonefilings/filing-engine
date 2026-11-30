@@ -16,13 +16,14 @@ import { loadSupportingDocument } from "../documents/supporting.js";
 import { buildProposal, DriftReviewService } from "../drift-review/service.js";
 import type { ReviewGateService } from "../review-gate/service.js";
 import type { RegisteredAgentService } from "../registered-agents/service.js";
-import { checkLiveFees, type FeeLine } from "../fees/table.js";
+import { checkLiveFees, checkPayableTotal, type FeeLine } from "../fees/table.js";
 import type { Vault } from "../settings/vault.js";
 import { labelScore } from "../resolver/match.js";
 import { signatureForApprovedFiling } from "../signatures/apply.js";
 import { reviewFingerprint } from "./review-fingerprint.js";
 import { cardRefsForFiling, cardsForPayment, type CardVault } from "../payments/card-vault.js";
 import { cardOwnerFor, type CardCodes } from "../payments/card-codes.js";
+import type { NameCheckerRegistry } from "../name-resolution/checker.js";
 
 export interface RunDeps {
   /** V18: where saved cards are read at the payment screen (Basis Theory). */
@@ -40,6 +41,8 @@ export interface RunDeps {
   registeredAgents?: RegisteredAgentService;
   /** First observation of a screen: halt for review (strict) or auto-approve the snapshot (bootstrap/fixtures). */
   firstObservationPolicy?: "halt" | "accept";
+  /** Name availability by state, offered to adapters as ctx.nameCheck (Florida: the index of the state's bulk data). */
+  nameCheckers?: NameCheckerRegistry;
 }
 
 export interface RunInput {
@@ -355,7 +358,9 @@ export class RunExecutor {
   private async feeCheck(page: Page, step: ScreenStep, input: RunInput, run: RunRecord, recorder: StepRecorder): Promise<void> {
     const screen = step.screen;
     const inventory = await collectInventory(page);
-    const check = checkLiveFees(input.expectedFees, inventory.prices, input.filing.request.feeCapUsd);
+    const check = step.feeDisplay === "total"
+      ? checkPayableTotal(input.expectedFees, inventory.prices, input.filing.request.feeCapUsd)
+      : checkLiveFees(input.expectedFees, inventory.prices, input.filing.request.feeCapUsd);
     if (check.ok) {
       await recorder.record(page, screen.screenKey, "fee check: ok");
       return;
@@ -463,8 +468,10 @@ export class RunExecutor {
     const owner = cardOwnerFor(input.tenant, input.client);
     const paymentCards = vault && !input.dryRun ? () => cardsForPayment(vault, cardRefsForFiling(input.filing, input.tenant, input.client),
       async (ref) => { const t = codes ? await codes.fresh(owner, ref.id) : null; return (t ? await vault.getCode(t) : null) ?? undefined; }) : undefined;
+    const checker = this.deps.nameCheckers?.[site as keyof NameCheckerRegistry];
     return {
       ...(paymentCards ? { paymentCards } : {}),
+      ...(checker ? { nameCheck: (name: string) => checker.check(name) } : {}),
       page, filing: input.filing, tenant: input.tenant, client: input.client, values, dryRun: input.dryRun, credential,
       set: base.set, field: base.field, resolve,
       expectedFees: input.expectedFees, feeCapUsd: input.filing.request.feeCapUsd,

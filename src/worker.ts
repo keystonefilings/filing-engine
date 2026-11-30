@@ -35,6 +35,25 @@ await recover();
 const recoveryTimer = setInterval(() => void recover(), 60_000);
 recoveryTimer.unref();
 
+// Florida's entity names (src/fl-names), refreshed from the state's bulk data: the quarterly file when there is
+// a new one, then each day's filings. A sync another worker is running is skipped (the index's lock).
+let flNamesTimer: NodeJS.Timeout | undefined;
+if (config.flNames.sync) {
+  const { syncFromState } = await import("./fl-names/sync.js");
+  const syncNames = async () => {
+    try {
+      const r = await syncFromState(sys.flNames, config.flNames, (m) => console.log(`fl-names: ${m}`));
+      if (r.ran) console.log(`fl-names: ${r.quarterly ? `quarterly ${r.quarterly.file} loaded; ` : ""}${r.daily.length} daily file(s); ${r.rows ?? "?"} names`);
+      else if (r.note) console.log(`fl-names: ${r.note}`);
+    } catch (e) {
+      console.warn(`fl-names: sync failed (${(e as Error).message.split("\n")[0]}); trying again next time`);
+    }
+  };
+  setTimeout(() => void syncNames(), 120_000).unref();
+  flNamesTimer = setInterval(() => void syncNames(), config.flNames.everyMs);
+  flNamesTimer.unref();
+}
+
 const loop = new WorkerLoop({
   queue: sys.queue, run: (id, opts) => sys.service.runFiling(id, opts), workerId, tenants: workerTenants, idlePollMs: config.workerIdlePollMs,
 });
@@ -48,6 +67,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 console.log("worker started");
 await loop.runUntilStopped();
 clearInterval(recoveryTimer);
+if (flNamesTimer) clearInterval(flNamesTimer);
 http?.close();
 await sys.harness.close();
 console.log("worker stopped");

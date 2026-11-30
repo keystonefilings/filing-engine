@@ -81,6 +81,40 @@ describe("saving cards (tokens only)", () => {
   });
 });
 
+describe("a card's billing details (Florida's checkout asks for them)", () => {
+  const BILLING = { nameOnCard: "Keystone Test Inc", firstName: "Pat", lastName: "Payer", address: { street1: "77 Harbor St", street2: "Apt 4B", city: "Brooklyn", state: "NY", zip: "11201" }, phone: "(212) 555-0100", email: "billing@example.test" };
+  const call = (method: "POST" | "PUT", url: string, payload: object) => app.inject({ method, url, headers: { "x-api-key": "k1" }, payload });
+
+  it("are saved with a new card, set or cleared on a saved one, and validated", async () => {
+    const a = await call("POST", "/v1/account/payment-methods", { provider: "basis_theory", providerRef: T1, label: "Office Visa", last4: "4242", billing: BILLING });
+    expect(a.statusCode).toBe(201);
+    const id = a.json().method.id;
+    expect((await store.getTenant("keystone"))!.payments!.methods.find((m) => m.id === id)!.billing).toEqual(BILLING);
+
+    const bad = await call("PUT", `/v1/account/payment-methods/${id}/billing`, { billing: { ...BILLING, address: { ...BILLING.address, zip: "112" } } });
+    expect(bad.statusCode).toBe(422);
+    expect(bad.json().issues[0].path).toBe("billing.address.zip");
+    const moved = { ...BILLING, address: { street1: "1 Main St", city: "Hoboken", state: "NJ", zip: "07030" } };
+    const put = await call("PUT", `/v1/account/payment-methods/${id}/billing`, { billing: moved });
+    expect(put.statusCode).toBe(200);
+    expect(put.json().method.billing).toEqual(moved);
+    const cleared = await call("PUT", `/v1/account/payment-methods/${id}/billing`, { billing: null });
+    expect(cleared.json().method.billing).toBeUndefined();
+    expect((await store.getTenant("keystone"))!.payments!.methods.find((m) => m.id === id)!.billing).toBeUndefined();
+    expect((await call("PUT", "/v1/account/payment-methods/nope/billing", { billing: BILLING })).statusCode).toBe(404);
+  });
+
+  it("a firm sets them on its own card", async () => {
+    const a = await call("POST", "/v1/client-companies/acme-cpa/payment-methods", { provider: "basis_theory", providerRef: T1, label: "Firm Visa", last4: "4242" });
+    expect(a.statusCode).toBe(201);
+    const id = a.json().method.id;
+    const put = await call("PUT", `/v1/client-companies/acme-cpa/payment-methods/${id}/billing`, { billing: BILLING });
+    expect(put.statusCode).toBe(200);
+    expect((await store.getClientCompany("acme-cpa"))!.payments!.methods.find((m) => m.id === id)!.billing).toEqual(BILLING);
+    expect((await call("PUT", `/v1/client-companies/no-such-firm/payment-methods/${id}/billing`, { billing: BILLING })).statusCode).toBe(404);
+  });
+});
+
 describe("token or card number", () => {
   it("takes real Basis Theory token ids and still refuses anything shaped like a card number", () => {
     const m = (providerRef: string) => PaymentSettings.safeParse({ methods: [{ id: "a", label: "x", provider: "basis_theory", providerRef }] }).success;

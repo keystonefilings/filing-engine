@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Address } from "../domain/filing.js";
 
 /**
  * Saved payment methods and which one pays what. The engine never holds a card number: a method is a
@@ -12,6 +13,22 @@ const CARD_NUMBER_LIKE = /\d[\d -]{11,}\d/;
 /** A provider token in UUID form (Basis Theory's): its digit-and-dash runs are not a card number. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Who a card belongs to, as a state's card checkout asks for it. Florida's checkout (NIC, walked with a
+ * real filing on Nov 30) takes the customer's first and last name, the card's billing address (the
+ * processor checks it), a phone number, an email for the receipt, and the name on the card. Nothing
+ * here is card data; the number and security code stay in the vault.
+ */
+export const CardBilling = z.object({
+  nameOnCard: z.string().min(1).max(80),
+  firstName: z.string().min(1).max(40),
+  lastName: z.string().min(1).max(40),
+  address: Address,
+  phone: z.string().regex(/^[0-9()+.\s-]{7,20}$/, "phone must be 7 to 20 digits"),
+  email: z.string().email(),
+});
+export type CardBilling = z.infer<typeof CardBilling>;
+
 export const PaymentMethodRef = z.object({
   id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
   label: z.string().min(1).max(60),
@@ -24,6 +41,8 @@ export const PaymentMethodRef = z.object({
   expMonth: z.number().int().min(1).max(12).optional(),
   expYear: z.number().int().min(2024).max(2100).optional(),
   purpose: z.enum(["state_fees", "subscription"]).default("state_fees"),
+  /** The cardholder's name and billing details, for checkouts that ask for them (Florida). */
+  billing: CardBilling.optional(),
 });
 export type PaymentMethodRef = z.infer<typeof PaymentMethodRef>;
 

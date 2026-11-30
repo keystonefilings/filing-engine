@@ -12,6 +12,8 @@ export interface RunValues {
   /** NY DOS prepay: the draw-down deposit this run prepared (dry run) or made, and the balance before it. */
   nyDepositUsd?: string;
   nyBalanceBeforeUsd?: string;
+  /** The portal's own number for this filing, read before payment (FL: the Sunbiz document tracking number). */
+  trackingNumber?: string;
 }
 
 /** What a step gets from the engine. Filling goes through `set` so every value is matched by label, never by selector. */
@@ -51,6 +53,11 @@ export interface StepContext {
   signatureForForm(signatureId: string | undefined, signerName: string): Promise<{ ok: true; png: Buffer } | { ok: false; reason: string }>;
   /** A supporting document this filing's client company uploaded (documents/supporting.ts), or why it can't be used. */
   supportingDocument(id: string, kind: SupportingDocumentKind): Promise<{ ok: true; body: Buffer } | { ok: false; reason: string }>;
+  /**
+   * Whether a name is free in this site's state, when a check is wired (Florida: the index of the state's bulk
+   * data). Throws when the check can't run (e.g. the index isn't loaded yet).
+   */
+  nameCheck?(name: string): Promise<{ available: boolean; detail?: string }>;
   /** Expected fee lines for this filing (from the approved table). */
   expectedFees: FeeLine[];
   feeCapUsd?: number;
@@ -66,9 +73,11 @@ export interface ScreenStep {
    * What the payment screen shows. "cart" (default): the charge lines and/or a payable total,
    * which must reconcile with the approval. "price_list": a schedule of prices for every option
    * and no payable total (NJ formation); the approved lines must be listed, but the charge
-   * cannot be verified there, so only dry runs may continue past it.
+   * cannot be verified there, so only dry runs may continue past it. "total": one payable amount
+   * for the whole filing, not its lines (FL: Sunbiz's "The charge amount for your filing is" and the
+   * NIC checkout's Total); it must equal the approved total, and nothing on the screen may exceed it.
    */
-  feeDisplay?: "cart" | "price_list";
+  feeDisplay?: "cart" | "price_list" | "total";
   /** Where the final irreversible click happens (rule 6: only after approval; dry runs stop here). */
   submitScreen?: boolean;
   /** The review/summary screen. In beta, with the tenant's review gate on, the engine

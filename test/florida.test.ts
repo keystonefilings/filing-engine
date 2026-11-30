@@ -65,9 +65,9 @@ describe("Florida account and adapter", () => {
     const client = ClientCompanySettings.parse({ clientCompanyId: "acme", tenantId: "keystone", name: "Acme" });
     expect(flAccount(tenant, client)).toMatchObject({ paymentMethod: "sunbiz_account", accountCredentialKey: "keystone/SUNBIZ", feeMethod: "sunbiz_account", owner: "tenant" });
   });
-  it("routes FL formation to the Florida adapter (dry-run only)", () => {
+  it("routes FL formation to the Florida adapter (filed and paid on the Nov 30 walk)", () => {
     expect(adapterFor(FilingRequest.parse(flFiling()))).toBe(flFormationAdapter);
-    expect(flFormationAdapter.complete).toBe(false);
+    expect(flFormationAdapter.complete).toBe(true);
     expect(flFormationAdapter.site).toBe("FL");
   });
 });

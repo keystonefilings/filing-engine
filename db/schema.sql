@@ -219,3 +219,20 @@ create table if not exists inquiries (
   created_at timestamptz not null default now(),
   doc jsonb not null
 );
+
+-- Florida's entity names from the state's bulk data (src/fl-names): the name check before a Florida filing.
+-- One row per document number; name_key is the name as Florida compares names (s.605.0112(1)(b)).
+create table if not exists fl_entity_names (
+  doc_number text primary key,
+  name text not null,
+  name_key text not null,
+  status char(1) not null,
+  filing_type text not null,
+  file_date date,
+  updated_at timestamptz not null default now()
+);
+create index if not exists fl_entity_names_key_idx on fl_entity_names (name_key);
+create table if not exists fl_name_index_meta (
+  id text primary key,
+  doc jsonb not null
+);
