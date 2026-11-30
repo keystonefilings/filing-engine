@@ -204,7 +204,7 @@ export const ENDPOINTS: Endpoint[] = [
   {
     id: "name-availability", method: "GET", path: "/v1/name-availability", group: "Filings", auth: "api_key",
     summary: "Is a name free in a state?",
-    description: "Florida only for now. The answer comes from our index of Florida's own records (the state's public bulk data, a day or so behind), compared the way Florida's statute compares names: a different ending, \"a\"/\"an\"/\"the\", \"and\" for \"&\", plural or possessive forms and punctuation don't make a name different. `available: false` means an active entity already has it; `detail` names it. `checked: false` means no answer (another state, or the index isn't loaded). The state's examiner has the last word. Query: `state` and `name`.",
+    description: "Florida only for now. The answer comes from our index of Florida's own records (the state's public bulk data, a day or so behind), compared the way Florida's statute compares names: a different ending, \"a\"/\"an\"/\"the\", \"and\" for \"&\", plural or possessive forms and punctuation don't make a name different. `available: false` means an active entity already has it; `detail` names it. `caution: true` (with `available: true`) means only an inactive entity has it, which the examiner may still count. `checked: false` means no answer (another state, or the index isn't loaded). The state's examiner has the last word. Query: `state` and `name`.",
     responses: [
       { status: 200, description: "The answer.", example: { state: "FL", name: "Creek 404 LLC", checked: true, available: false, detail: "taken on Florida's records: CREEK 404 LLC (L26000585740), as of 2026-11-24" } },
       { status: 422, description: "state or name missing." },

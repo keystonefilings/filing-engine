@@ -50,7 +50,7 @@ export function flNameChecker(index: FlNameIndex): NameAvailabilityChecker {
     async check(name) {
       const r = await checkFlName(index, name);
       if (!r.checked) throw new Error(r.reason);
-      return { available: r.available, detail: r.detail };
+      return { available: r.available, detail: r.detail, ...(r.available && r.inactive.length ? { caution: true } : {}) };
     },
   };
 }

@@ -11,6 +11,7 @@ import { ClientPage } from "./ClientPage";
 import { Notice } from "./ui/Sheet";
 import { EmbedResizer } from "./EmbedResizer";
 import { submitPublic } from "@/app/public-actions";
+import { checkNameForPublic } from "@/lib/name-check";
 
 /** V19 / V39: a firm's public page for one service, full page or inside the website widget. */
 export async function PublicIntake({ tenantId, firm, service, embed = false }: { tenantId: string; firm: string; service: string; embed?: boolean }) {
@@ -29,7 +30,7 @@ export async function PublicIntake({ tenantId, firm, service, embed = false }: {
         ? <>After you send this, {brand.name} checks every detail and approves exactly what will be sent to the IRS. Nothing is filed until they do.</>
         : <>After you send this, {brand.name} checks every detail and fee and approves exactly what will be filed. Nothing is filed or paid until they do.</>}</p>
       {kind.feeNote ? <p className="client2-fee">{kind.feeNote}</p> : null}
-      <div className="intake2"><IntakeForm kind={form} prefill={prefill} nonce={nonce} action={submitPublic.bind(null, tenantId, firm, service, nonce)} submitLabel={`Send to ${brand.name}`} filerName={company.filerName} forClient={brand.name} feeNoteAbove
+      <div className="intake2"><IntakeForm kind={form} prefill={prefill} nonce={nonce} action={submitPublic.bind(null, tenantId, firm, service, nonce)} checkName={process.env.PLATFORM_API_KEY ? checkNameForPublic : undefined} submitLabel={`Send to ${brand.name}`} filerName={company.filerName} forClient={brand.name} feeNoteAbove
         footnote={<>
           <p className="client2-note">Next, {brand.name} checks it and approves the filing. Nothing is filed until they do.</p>
           <p className="client2-foot">By sending, you agree to {platformName()}&apos;s <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>; your details are handled under its <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>

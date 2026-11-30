@@ -70,7 +70,13 @@ state's folders: `npm run fl-names -- import <dir>` (`<dir>/doc/quarterly/cor/co
 - **Name resolution** (`src/name-resolution`): alternatives offered for a taken Florida name are checked
   against the index; when it can't run they stay marked "not checked".
 - **`GET /v1/name-availability?state=FL&name=...`** (API key or a firm's session): `{ checked, available,
-  detail }`, for intake forms that want to warn while the client types.
+  caution?, detail }`; `caution` when only an inactive entity has the name.
+- **The intake form** (web `components/IntakeForm.tsx`, `lib/name-check.ts`): on the Florida formation forms,
+  half a second after the name stops changing, one line under the name says what the index found: taken
+  (with the entity), free with a caution, or free; nothing when there's no answer. Sending a taken name is held
+  once with an explanation; sending again files it as it is, and the run then stops before the state as above.
+  The firm's portal asks with its session, a client link with the link's key, and a firm's public page with
+  the platform's key (`PLATFORM_API_KEY`; without it, public pages don't check).
 
 ## Tested
 `test/fl-names.test.ts` (records, the statute's examples, imports including a quarterly zip, the sync's

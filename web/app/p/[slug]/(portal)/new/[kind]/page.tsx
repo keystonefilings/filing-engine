@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { checkNameForFirm } from "@/lib/name-check";
 import "@/styles/components/intake.css";
 import "@/styles/components/desk-work.css";
 import { notFound } from "next/navigation";
@@ -79,6 +80,7 @@ export default async function NewKindPage({ params, searchParams }: { params: Pr
             kind={kind}
             nonce={newNonce()}
             action={createFirmFiling.bind(null, slug, kind.id, emailed?.id ?? null)}
+            checkName={checkNameForFirm.bind(null, slug)}
             signatures={sigs?.signatures.filter((s) => s.active) ?? []}
             consentText={sigs?.consentText}
             filerName={company.filerName}

@@ -165,3 +165,10 @@ body:has(.client2) > .beta-banner { display: none; }
 .client2-vignette { display: block; width: 120px; height: auto; }
 @media (max-width: 599px) { .client2-vignette { width: 96px; } }
 }
+
+/* The name check's line under the name, in CoFile's look: help-sized; taken in madder, a caution in ochre. */
+.intake2 .name-check { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--text-2); max-width: 64ch; }
+.intake2 .name-check:empty { margin: 0; }
+.intake2 .name-check.ok { color: var(--text-2); }
+.intake2 .name-check.warn { color: var(--ochre); }
+.intake2 .name-check.bad { color: var(--madder); font-weight: 500; }

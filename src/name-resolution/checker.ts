@@ -9,7 +9,8 @@ import type { FilingState } from "../domain/filing.js";
  * says so to the admin, rather than claiming an availability it did not confirm.
  */
 export interface NameAvailabilityChecker {
-  check(name: string): Promise<{ available: boolean; detail?: string }>;
+  /** caution: free, but close to something on record the examiner may still count (Florida: an inactive entity's name). */
+  check(name: string): Promise<{ available: boolean; detail?: string; caution?: boolean }>;
 }
 
 export type NameCheckerRegistry = Partial<Record<FilingState, NameAvailabilityChecker>>;

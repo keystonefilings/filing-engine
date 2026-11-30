@@ -302,7 +302,7 @@ export function buildServer(deps: ApiDeps): FastifyInstance {
     if (!checker) return { state, name, checked: false, reason: `no name check for ${state} yet` };
     try {
       const r = await checker.check(name);
-      return { state, name, checked: true, available: r.available, detail: r.detail };
+      return { state, name, checked: true, available: r.available, ...(r.caution ? { caution: true } : {}), detail: r.detail };
     } catch (e) {
       return { state, name, checked: false, reason: (e as Error).message };
     }

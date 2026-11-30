@@ -175,6 +175,8 @@ describe("checking a name", () => {
     const get = (q: string, key = "k1") => app.inject({ method: "GET", url: `/v1/name-availability?${q}`, headers: { "x-api-key": key } });
     expect((await get("state=FL&name=Creek%20404%20LLC")).json()).toMatchObject({ checked: true, available: false });
     expect((await get("state=fl&name=Creek%20405%20LLC")).json()).toMatchObject({ state: "FL", checked: true, available: true });
+    expect((await get("state=FL&name=Old%20Mill%20Groups%20LLC")).json()).toMatchObject({ checked: true, available: true, caution: true });
+    expect((await get("state=FL&name=Creek%20405%20LLC")).json().caution).toBeUndefined();
     expect((await get("state=NJ&name=Creek%20404%20LLC")).json()).toMatchObject({ checked: false, reason: "no name check for NJ yet" });
     expect((await get("state=FL")).statusCode).toBe(422);
     expect((await get("state=FL&name=x", "nope")).statusCode).toBe(401);

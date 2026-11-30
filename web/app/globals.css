@@ -161,3 +161,10 @@ details.card-billing-editor > summary u { color: var(--link, var(--accent)); }
 .beta-banner strong { color: #8A5A00; font-weight: 600; }
 .beta-banner a { color: inherit; text-decoration: underline; }
 }
+
+/* The intake form's name check (lib/name-check-view.ts): one line under the name; nothing at all until there's an answer. */
+.name-check { margin: 6px 0 14px; font-size: .92rem; line-height: 1.35; color: var(--muted, inherit); }
+.name-check:empty { margin: 0; }
+.name-check.ok { color: var(--ok); }
+.name-check.warn { color: var(--warn); }
+.name-check.bad { color: var(--bad); font-weight: 600; }
