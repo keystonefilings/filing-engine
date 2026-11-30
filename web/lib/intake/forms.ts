@@ -607,7 +607,7 @@ const flLlc: FilingKind = {
     contactSection("Correspondence Name / E-mail"),
   ],
   authorizations: [flTerms, flRaAuth, { id: "fl-llc-signature", ref: "Electronic Signature (STOP)", text: "I am the authorized representative named above. I authorize the filing company to type my name as the electronic signature, I affirm the facts are true (false information is a third-degree felony under s.817.155 F.S.), and I acknowledge the annual report duty." }, flPay],
-  gaps: ["Review, payment and final submit screens after the signatures are not mapped yet."],
+  gaps: ["The name isn't checked for availability before filing: Sunbiz's search doesn't open for automated browsers, so the state's examiner decides."],
 };
 
 const flCorp: FilingKind = {
@@ -643,7 +643,7 @@ const flCorp: FilingKind = {
     contactSection("Correspondence Name / E-mail"),
   ],
   authorizations: [flTerms, flRaAuth, { id: "fl-corp-signature", ref: "Electronic Signature of Incorporator (STOP)", text: "I am the incorporator named above. I authorize the filing company to type my name as the incorporator's electronic signature, and I affirm the facts are true (s.817.155 F.S.)." }, flPay],
-  gaps: ["Officers and directors are collected but the engine adapter does not enter them yet.", "Review, payment and final submit are not mapped yet."],
+  gaps: ["Officers and directors are collected but the engine adapter does not enter them yet.", "Review and payment were mapped on an LLC filing (Nov 30); a corporation has not been filed yet, so it only rehearses."],
 };
 
 const flLp: FilingKind = {
@@ -678,7 +678,7 @@ const flLp: FilingKind = {
     contactSection("Correspondence Name / E-mail"),
   ],
   authorizations: [flTerms, flRaAuth, { id: "fl-gp-signatures", ref: "GP Signature per block (STOP)", text: "I am a general partner named above, and each other general partner named above has authorized me to give this authorization for them. I authorize the filing company to type each general partner's name as their signature, and I affirm the facts are true (s.817.155 F.S.)." }, flPay],
-  gaps: ["Review, payment and final submit are not mapped yet."],
+  gaps: ["Review and payment were mapped on an LLC filing (Nov 30); a limited partnership has not been filed yet, so it only rehearses."],
 };
 
 // ---------------------------------------------------------------- IRS EIN
