@@ -1,0 +1,54 @@
+# One-off: makes the Florida name check live on the deployed app (docs/fl-name-check.md,
+# "Setting it up"): sets FL_DATA_SFTP_PASSWORD and FL_NAMES_SYNC on the Fly app, runs the
+# first sync on the worker machine, then reports the index's status and a test check.
+# Run by hand from the Actions tab, after a deploy that includes src/fl-names.
+name: FL name check live
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Shares the deploy's lock so it never overlaps a deploy (two workers must never overlap).
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN_SAVED: ${{ secrets.FLY_API_TOKEN }}
+      APP: keystone-filing-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Set the worker secrets (replaces the machines, rolling)
+        env:
+          FL_SFTP_PASSWORD: ${{ secrets.FL_DATA_SFTP_PASSWORD }}
+        run: |
+          source .github/fly-token.sh
+          flyctl secrets set --app "$APP" FL_DATA_SFTP_PASSWORD="$FL_SFTP_PASSWORD" FL_NAMES_SYNC=true
+          sleep 45   # the machines restart with the new secrets before the sync
+      - name: First sync on the worker machine
+        run: |
+          source .github/fly-token.sh
+          wid=$(flyctl machines list --app "$APP" --json | jq -r '[.[] | select(.config.metadata.fly_process_group == "worker")][0].id')
+          [ -n "$wid" ] || { echo "::error::no worker machine"; exit 1; }
+          flyctl machine start "$wid" --app "$APP" >/dev/null 2>&1 || true
+          flyctl ssh console --app "$APP" --machine "$wid" -C "sh -c 'cd /app && node --import tsx tools/fl-names.ts sync'"
+      - name: Status and a test check
+        if: always()
+        run: |
+          source .github/fly-token.sh
+          wid=$(flyctl machines list --app "$APP" --json | jq -r '[.[] | select(.config.metadata.fly_process_group == "worker")][0].id')
+          flyctl ssh console --app "$APP" --machine "$wid" -C "sh -c 'cd /app && node --import tsx tools/fl-names.ts status && node --import tsx tools/fl-names.ts check \"Creek 404 LLC\"'"
+      - name: Names of the worker's relevant env vars (names only)
+        if: always()
+        run: |
+          source .github/fly-token.sh
+          wid=$(flyctl machines list --app "$APP" --json | jq -r '[.[] | select(.config.metadata.fly_process_group == "worker")][0].id')
+          flyctl ssh console --app "$APP" --machine "$wid" -C "sh -c 'env | cut -d= -f1 | grep -E \"^(FL_|PORTAL_LIVE_KINDS|PLATFORM_API_KEY|ANTHROPIC_API_KEY)\" | sort'"
+          
+
