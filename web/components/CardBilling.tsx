@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type InputHTMLAttributes } from "react";
-import { US_STATES } from "@/lib/intake/forms";
+import { US_STATES } from "@/lib/intake/states";
 import type { CardBilling } from "@/lib/engine";
 import { billingFrom, billingSummary, draftOf, type BillingDraft } from "@/lib/card-billing";
 import type { AddCardResult } from "./AddCard";

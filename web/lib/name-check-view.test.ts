@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nameCheckState, nameCheckView, pickedCheck, proposedName, suggestionsView, takenNameIssue, wantsSuggestions } from "./name-check-view.ts";
+import { nameCheckState, nameCheckView, proposedName, takenNameIssue, wantsSuggestions } from "./name-check-view.ts";
+import { pickedCheck, suggestionsView } from "./name-suggest-view.ts";
 
 /** The intake form's name check (engine GET /v1/name-availability): Florida formations only, for now. */
 
