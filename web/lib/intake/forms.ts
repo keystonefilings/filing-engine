@@ -99,9 +99,8 @@ export interface FilingKind {
 
 // ---------------------------------------------------------------- shared lists
 
-// The states list lives in its own small module: client components import it from there, so the form definitions
-// below aren't sent to the browser with it.
-export { US_STATES } from "./states.ts";
+// The US states list is in ./states.ts: client components import it from there, so the form definitions below
+// aren't sent to the browser with it.
 
 export const NY_COUNTIES = [
   "Albany", "Allegany", "Bronx", "Broome", "Cattaraugus", "Cayuga", "Chautauqua", "Chemung", "Chenango", "Clinton",

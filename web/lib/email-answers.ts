@@ -1,4 +1,5 @@
-import { US_STATES, type Field, type FilingKind, type Group, type Note } from "./intake/forms.ts";
+import type { Field, FilingKind, Group, Note } from "./intake/forms.ts";
+import { US_STATES } from "./intake/states.ts";
 
 /** V40: the fields of a form an emailed request may fill in, and the check every answer passes. */
 type Slot = { name: string; field: Field; group?: Group };
