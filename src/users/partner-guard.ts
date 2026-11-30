@@ -60,6 +60,7 @@ const RULES: Record<string, Rule> = {
   "POST /v1/client-companies/:id/documents": ownCompany,
   "POST /v1/client-companies/:id/payment-methods": ownCompany,
   "DELETE /v1/client-companies/:id/payment-methods/:methodId": ownCompany,
+  "PUT /v1/client-companies/:id/payment-methods/:methodId/billing": ownCompany,
   "GET /v1/client-companies/:id/card-codes": ownCompany,
   "GET /v1/client-companies/:id/billing": ownCompany,
   "GET /v1/client-companies/:id/agent-services": ownCompany,

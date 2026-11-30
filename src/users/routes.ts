@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { InquiryRecord, Store, UserRecord } from "../store/types.js";
 import { ClientCompanySettings, RoleCandidate, TenantSettings } from "../settings/schema.js";
-import { PaymentRouting, PaymentSettings } from "../settings/payments.js";
+import { CardBilling, PaymentRouting, PaymentSettings } from "../settings/payments.js";
 import { dummyHash, hashPassword, passwordProblem, verifyPassword } from "./password.js";
 import { mintSessionKey, type SessionClaims } from "./session-token.js";
 import { PORTALS, portalDefaultsProblems } from "./portals.js";
@@ -846,12 +846,27 @@ export function registerUsers(app: FastifyInstance, deps: UsersDeps): void {
     label: z.string().trim().min(1).max(60), brand: z.string().max(20).optional(), last4: z.string().regex(/^\d{4}$/).optional(),
     expMonth: z.number().int().min(1).max(12).optional(), expYear: z.number().int().min(2024).max(2100).optional(),
     purpose: z.enum(["state_fees", "subscription"]).default("state_fees"),
+    /** The cardholder and billing address a state's card checkout asks for (Florida's NIC checkout). */
+    billing: CardBilling.optional(),
   });
   const addCard = (methods: { id: string }[], card: z.infer<typeof NewCard>) => {
     const id = `card-${randomBytes(4).toString("hex")}`;
     if (methods.length >= 10) return null;
     return { id, ...card };
   };
+  const issues = (e: z.ZodError) => e.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  /** Sets (or, with null, clears) one saved card's billing details. Null when there is no such card. */
+  const withBilling = (p: PaymentSettings | undefined, methodId: string, billing: CardBilling | null) => {
+    if (!p?.methods.some((m) => m.id === methodId)) return null;
+    const methods = p.methods.map((m) => {
+      if (m.id !== methodId) return m;
+      const { billing: _old, ...rest } = m;
+      return billing ? { ...rest, billing } : rest;
+    });
+    return PaymentSettings.parse({ ...p, methods });
+  };
+  // A card saved before billing details existed gets them here; the vault's token is not touched.
+  const BillingBody = z.object({ billing: CardBilling.nullable() });
   app.post("/v1/account/payment-methods", async (req, reply) => {
     const tenantId = await requireTenantScope(req, reply);
     if (!tenantId) return reply;
@@ -877,6 +892,18 @@ export function registerUsers(app: FastifyInstance, deps: UsersDeps): void {
       subscriptionMethodId: r.subscriptionMethodId === id ? undefined : r.subscriptionMethodId, byFilingKind: Object.fromEntries(Object.entries(r.byFilingKind).filter(([, v]) => v !== id)) };
     await deps.store.putTenant(TenantSettings.parse({ ...t, payments: PaymentSettings.parse({ methods: t.payments.methods.filter((m) => m.id !== id), routing }) }));
     return { removed: id };
+  });
+  app.put("/v1/account/payment-methods/:methodId/billing", async (req, reply) => {
+    const tenantId = await requireTenantScope(req, reply);
+    if (!tenantId) return reply;
+    const t = await deps.store.getTenant(tenantId);
+    const parsed = BillingBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(422).send({ error: "validation failed", issues: issues(parsed.error) });
+    const id = (req.params as { methodId: string }).methodId;
+    const payments = withBilling(t?.payments, id, parsed.data.billing);
+    if (!t || !payments) return reply.code(404).send({ error: "not found" });
+    await deps.store.putTenant(TenantSettings.parse({ ...t, payments }));
+    return { method: payments.methods.find((m) => m.id === id) };
   });
   app.post("/v1/client-companies/:id/payment-methods", async (req, reply) => {
     const a = await requireAuth(req, reply);
@@ -905,6 +932,20 @@ export function registerUsers(app: FastifyInstance, deps: UsersDeps): void {
       byFilingKind: Object.fromEntries(Object.entries(r.byFilingKind).filter(([, v]) => v !== methodId)) };
     await deps.store.putClientCompany(ClientCompanySettings.parse({ ...c, payments: PaymentSettings.parse({ methods: c.payments.methods.filter((m) => m.id !== methodId), routing }) }));
     return { removed: methodId };
+  });
+  app.put("/v1/client-companies/:id/payment-methods/:methodId/billing", async (req, reply) => {
+    const a = await requireAuth(req, reply);
+    if (!a) return reply;
+    const { id: cid, methodId } = req.params as { id: string; methodId: string };
+    if (a.partnerOf && a.partnerOf !== cid) return reply.code(404).send({ error: "not found" });
+    const c = await deps.store.getClientCompany(cid);
+    if (!c || c.tenantId !== a.tenantId) return reply.code(404).send({ error: "not found" });
+    const parsed = BillingBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(422).send({ error: "validation failed", issues: issues(parsed.error) });
+    const payments = withBilling(c.payments, methodId, parsed.data.billing);
+    if (!payments) return reply.code(404).send({ error: "not found" });
+    await deps.store.putClientCompany(ClientCompanySettings.parse({ ...c, payments }));
+    return { method: payments.methods.find((m) => m.id === methodId) };
   });
 
   // V30: who is named on the subscriber's filings: organizer, filer, signer, and its own

@@ -98,6 +98,21 @@
 .ds2-cardname { flex: 1 1 auto; min-width: 0; font: 400 1.0625rem/1.625rem var(--font-sans); overflow-wrap: anywhere; }
 .shell2-content .ds2-cards form { flex: none; margin: 0; }
 @media (max-width: 599px) { .ds2-cards { padding: 4px 16px; } .ds2-cards li { gap: 12px; } }
+/* A saved card's billing details (Florida's checkout asks for them): one line under the card's name, the form opened from it */
+.ds2-cards li { flex-wrap: wrap; }
+.ds2-cards li .ds2-cardname { flex-basis: 0; } /* so a long name shrinks instead of pushing Remove onto its own line */
+.ds2-cards .card-billing-editor .field-row { gap: 16px 12px; }
+.ds2-cards .card-billing-editor { flex: 1 0 100%; margin: -4px 0 8px 56px; min-width: 0; }
+.ds2-cards .card-billing-editor .card-billing-body { padding-top: 16px; gap: 16px; }
+.ds2-cards .card-billing-editor .card-billing { display: grid; gap: 16px; }
+.ds2-cards .card-billing-editor .field { display: grid; gap: 8px; margin: 0; }
+.ds2-cards .card-billing-editor :is(label) { margin: 0; font: 500 1rem/1.375rem var(--font-sans); }
+.ds2-cards .card-billing-editor :is(input, select) { min-height: 52px; }
+@media (max-width: 599px) { .ds2-cards .card-billing-editor { margin-left: 0; } }
+.shell2-content .ds2-addcard .card-billing { display: grid; gap: 24px; }
+.shell2-content .ds2-addcard .field-row.n3 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 24px 16px; align-items: end; }
+.shell2-content .ds2-addcard select { min-height: 52px; }
+@media (max-width: 599px) { .shell2-content .ds2-addcard .field-row.n3 { grid-template-columns: minmax(0, 1fr); } .shell2-content .ds2-addcard select { min-height: 56px; } }
 
 /* AddCard (shared with the dashboard): one white sheet at the column's width, the card vault's frames drawn as fields */
 .shell2-content .ds2-addcard > .card { display: grid; gap: 24px; max-width: none !important; }

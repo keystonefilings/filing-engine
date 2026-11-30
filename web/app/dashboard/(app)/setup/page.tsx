@@ -11,6 +11,7 @@ import { saveFilingDefaults, saveTenantAgents } from "./actions";
 import { AddCard } from "@/components/AddCard";
 import { SavedCards } from "@/components/SavedCards";
 import { saveCard } from "@/lib/cards";
+import { knownFromPerson } from "@/lib/card-billing";
 import { Chip } from "@/components/ui/Chip";
 import { Notice } from "@/components/ui/Sheet";
 import { ContentsRail } from "@/components/dashboard/ContentsRail";
@@ -36,6 +37,8 @@ export default async function SetupPage() {
   let setup: AccountSetup | null = null;
   try { setup = await engine<AccountSetup>(s.apiKey, "/v1/account/setup"); } catch (e) { if (!(e instanceof EngineError && e.status === 403)) throw e; }
   if (!setup) return <div className="narrow"><Notice tone="problem">This page is for enterprise accounts.</Notice></div>;
+  // The card forms start from the subscriber's named filer (Who's named on your filings), when there is one.
+  const known = knownFromPerson(setup.filingDefaults?.filer);
   return (
     <div className="dash2-setup">
       <div className="dash2-setup-main">
@@ -44,8 +47,8 @@ export default async function SetupPage() {
 
         <h2 id="payment-methods">Payment methods</h2>
         <p className="muted">Your subscription and state filing fees can be paid by different cards. Saved cards are held by Basis Theory, a card vault, never in our database; a card is used only to pay a state. When filings are ready to pay with a saved card, we ask the card&apos;s owner for its security code on the Ready to pay page and keep it for an hour at most.</p>
-        <SavedCards methods={setup.payments.methods} />
-        {process.env.BASIS_THEORY_PUBLIC_KEY ? <AddCard publicKey={process.env.BASIS_THEORY_PUBLIC_KEY} save={saveCard} /> : <Notice>Saving cards isn&apos;t turned on for your account yet. Email {supportEmail()} to turn it on.</Notice>}
+        <SavedCards methods={setup.payments.methods} known={known} />
+        {process.env.BASIS_THEORY_PUBLIC_KEY ? <AddCard publicKey={process.env.BASIS_THEORY_PUBLIC_KEY} save={saveCard} known={known} /> : <Notice>Saving cards isn&apos;t turned on for your account yet. Email {supportEmail()} to turn it on.</Notice>}
         <RoutingForm action={saveRouting} methods={setup.payments.methods} routing={setup.payments.routing} kinds={FILING_KINDS.map((k) => ({ id: k.id, title: k.title }))} njLoginConnected={!!setup.portalLogins["nj-portal"]} />
 
         <h2 id="state-portal-logins">State portal logins</h2>

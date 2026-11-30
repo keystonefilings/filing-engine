@@ -138,7 +138,17 @@ export interface SignInResult { user: PublicUser; sessionKey: string; expiresAt:
 
 export interface Inquiry { id: string; createdAt: string; name: string; company: string; email: string; phone?: string; states?: string; volume?: string; message?: string; status?: string; tenantId?: string; decidedBy?: string }
 
-export interface PaymentMethodRef { id: string; label: string; provider: string; brand?: string; last4?: string; expMonth?: number; expYear?: number; purpose: "state_fees" | "subscription" }
+/**
+ * The cardholder as a state's card checkout asks for it (engine settings/payments.ts CardBilling). Florida's
+ * checkout takes the customer's name, the card's billing address (the processor checks it), a phone, an email
+ * for the receipt and the name on the card. Not card data: the number and security code stay in the vault.
+ */
+export interface CardBilling {
+  nameOnCard: string; firstName: string; lastName: string;
+  address: { street1: string; street2?: string; city: string; state: string; zip: string };
+  phone: string; email: string;
+}
+export interface PaymentMethodRef { id: string; label: string; provider: string; brand?: string; last4?: string; expMonth?: number; expYear?: number; purpose: "state_fees" | "subscription"; billing?: CardBilling }
 export interface StatePortalPayment { method: "stored_card" | "stored_echeck"; kinds: string[] }
 export interface PaymentRouting { mode: "single" | "per_filing"; defaultMethodId?: string; fallbackMethodId?: string; byFilingKind: Record<string, string>; subscriptionMethodId?: string; statePortal?: { NJ?: StatePortalPayment } }
 

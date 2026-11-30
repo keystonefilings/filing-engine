@@ -1,20 +1,45 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { engine, EngineError } from "./engine";
+import { engine, EngineError, type CardBilling } from "./engine";
 import { readSession } from "./session";
 import type { AddCardResult } from "@/components/AddCard";
 
-/** V18: saves a Basis Theory card token for the signed-in enterprise or partner firm. */
-export async function saveCard(card: { tokenId: string; label: string; brand?: string; last4?: string; purpose: string }): Promise<AddCardResult> {
+/** What the engine said was wrong with the billing details, in words (its 422 names the field). */
+function billingError(e: unknown, fallback: string): string {
+  if (!(e instanceof EngineError) || e.status !== 422) return fallback;
+  const path = String((e.body as { issues?: { path?: string }[] } | undefined)?.issues?.[0]?.path ?? "");
+  const field = path.includes("zip") ? "the ZIP code" : path.includes("state") ? "the state" : path.includes("email") ? "the email"
+    : path.includes("phone") ? "the phone number" : path.startsWith("billing") ? "the billing details" : "";
+  return field ? `Check ${field}.` : fallback;
+}
+
+/** V18: saves a Basis Theory card token for the signed-in enterprise or partner firm, with its billing details. */
+export async function saveCard(card: { tokenId: string; label: string; brand?: string; last4?: string; purpose: string; billing?: CardBilling }): Promise<AddCardResult> {
   const s = await readSession();
   if (!s) return { ok: false, error: "Sign in again." };
-  const body = { provider: "basis_theory", providerRef: card.tokenId, label: card.label.slice(0, 60), brand: card.brand, last4: card.last4, purpose: card.purpose };
+  const body = { provider: "basis_theory", providerRef: card.tokenId, label: card.label.slice(0, 60), brand: card.brand, last4: card.last4, purpose: card.purpose, ...(card.billing ? { billing: card.billing } : {}) };
   const path = s.kind === "firm" ? `/v1/client-companies/${encodeURIComponent(s.clientCompanyId)}/payment-methods` : "/v1/account/payment-methods";
   try {
     await engine(s.apiKey, path, { method: "POST", body });
   } catch (e) {
-    return { ok: false, error: e instanceof EngineError && e.status === 409 ? "Ten cards at most: remove one first." : "The card wasn't saved. Try again." };
+    return { ok: false, error: e instanceof EngineError && e.status === 409 ? "Ten cards at most: remove one first." : billingError(e, "The card wasn't saved. Try again.") };
+  }
+  revalidatePath(s.kind === "firm" ? `/p/${encodeURIComponent(s.slug)}/setup/payments` : "/dashboard/setup");
+  return { ok: true };
+}
+
+/** Sets a saved card's billing details (null clears them). The card itself, in the vault, is not touched. */
+export async function saveCardBilling(methodId: string, billing: CardBilling | null): Promise<AddCardResult> {
+  const s = await readSession();
+  if (!s) return { ok: false, error: "Sign in again." };
+  const path = s.kind === "firm"
+    ? `/v1/client-companies/${encodeURIComponent(s.clientCompanyId)}/payment-methods/${encodeURIComponent(methodId)}/billing`
+    : `/v1/account/payment-methods/${encodeURIComponent(methodId)}/billing`;
+  try {
+    await engine(s.apiKey, path, { method: "PUT", body: { billing } });
+  } catch (e) {
+    return { ok: false, error: e instanceof EngineError && e.status === 404 ? "That card isn't saved any more." : billingError(e, "The billing details weren't saved. Try again.") };
   }
   revalidatePath(s.kind === "firm" ? `/p/${encodeURIComponent(s.slug)}/setup/payments` : "/dashboard/setup");
   return { ok: true };
