@@ -4,7 +4,9 @@ import type { FilingState } from "../domain/filing.js";
  * Yakov's name-unavailability flow: when the client's chosen name is taken, an AI step
  * takes the chosen base name plus the business purpose and proposes alternative base
  * names. The alternatives are availability-checked (see checker.ts) and only the
- * available ones are shown to the admin — never the end client.
+ * available ones are shown to the admin — never the end client — once a filing has stopped.
+ * Before that, the intake form offers a few free alternatives to whoever fills it in, the
+ * client included, while they type (suggest.ts, POST /v1/name-suggestions).
  *
  * This is the ONLY place a language model runs in a filing; the deterministic engine
  * drives the browser. A static, deterministic generator is the default and is used in
@@ -61,10 +63,15 @@ export class StaticNameGenerator implements NameCandidateGenerator {
       if (n && n.toLowerCase() !== base.toLowerCase() && !candidates.some((c) => c.toLowerCase() === n.toLowerCase())) candidates.push(n);
     };
 
-    for (const w of pwords) push(`${base} ${w}`);
-    for (const s of SUFFIXES) push(`${base} ${s}`);
-    for (const w of pwords) for (const s of SUFFIXES) push(`${base} ${w} ${s}`);
-    for (const p of PREFIXES) push(`${p} ${base}`);
+    // A word the name already has (in any number) isn't added again: no "Old Mill Groups Group".
+    const stem = (w: string) => w.toLowerCase().replace(/(?<=[a-z]{3})(es|s)$/, "");
+    const has = new Set(base.split(/[^A-Za-z0-9]+/).filter(Boolean).map(stem));
+    const words = pwords.filter((w) => !has.has(stem(w)));
+    const suffixes = SUFFIXES.filter((w) => !has.has(stem(w)));
+    for (const w of words) push(`${base} ${w}`);
+    for (const s of suffixes) push(`${base} ${s}`);
+    for (const w of words) for (const s of suffixes) push(`${base} ${w} ${s}`);
+    for (const p of PREFIXES) if (!has.has(stem(p))) push(`${p} ${base}`);
 
     // Keep only names not already proposed/taken (compared as base names here; the
     // service appends the designator before the real availability check).

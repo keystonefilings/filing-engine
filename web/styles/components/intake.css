@@ -172,3 +172,5 @@ body:has(.client2) > .beta-banner { display: none; }
 .intake2 .name-check.ok { color: var(--text-2); }
 .intake2 .name-check.warn { color: var(--ochre); }
 .intake2 .name-check.bad { color: var(--madder); font-weight: 500; }
+.intake2 .name-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; max-width: 64ch; }
+.intake2 .name-suggest:empty { margin: 0; }

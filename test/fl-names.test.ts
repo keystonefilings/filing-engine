@@ -11,6 +11,8 @@ import { importCorFile, importQuarterlyZip, localSource, syncFlNames } from "../
 import { buildServer } from "../src/api/server.js";
 import { FsArtifactStore } from "../src/artifacts/store.js";
 import { seededStore, wire } from "./helpers.js";
+import { StaticNameGenerator } from "../src/name-resolution/generator.js";
+import { suggestAvailableNames } from "../src/name-resolution/suggest.js";
 
 /**
  * Florida's name check from the state's bulk data (dos.sunbiz.org/data-definitions/cor.html): 1440-character
@@ -180,6 +182,48 @@ describe("checking a name", () => {
     expect((await get("state=NJ&name=Creek%20404%20LLC")).json()).toMatchObject({ checked: false, reason: "no name check for NJ yet" });
     expect((await get("state=FL")).statusCode).toBe(422);
     expect((await get("state=FL&name=x", "nope")).statusCode).toBe(401);
+    await app.close();
+  });
+});
+
+describe("suggesting free alternatives", () => {
+  async function index() {
+    const i = new MemoryFlNameIndex();
+    // The static generator's first ideas for "Creek 404" with a bakery purpose: some are taken.
+    await importCorFile(i, file(cor("L26000585740", "CREEK 404 LLC"), cor("L26000585741", "CREEK 404 BAKERY, LLC"), cor("L18000000009", "CREEK 404 GROUP LLC", "I")));
+    await i.setMeta({ baselineAt: "2026-10-05T06:00:00Z", dailyThrough: "20261124" });
+    return i;
+  }
+  it("returns a few names Florida's records show free, skipping taken ones and ones an inactive entity had", async () => {
+    const r = await suggestAvailableNames({ generator: new StaticNameGenerator(), checker: flNameChecker(await index()), state: "FL", baseName: "Creek 404", designator: "LLC", purpose: "a bakery and catering" });
+    expect(r.checked).toBe(true);
+    if (!r.checked) return;
+    expect(r.suggestions).toHaveLength(3);
+    const names = r.suggestions.map((s) => s.name);
+    expect(names).not.toContain("Creek 404 Bakery LLC");
+    expect(names).not.toContain("Creek 404 Group LLC");
+    expect(names[0]).toBe("Creek 404 Catering LLC"); // a purpose word first
+    expect(r.suggestions[0]).toMatchObject({ baseName: "Creek 404 Catering", detail: expect.stringContaining("no entity on Florida's records") });
+  });
+  it("says so when there's no check for the state, or the index isn't loaded", async () => {
+    expect(await suggestAvailableNames({ generator: new StaticNameGenerator(), state: "NJ", baseName: "Creek 404", designator: "LLC" })).toEqual({ checked: false, reason: "no name check for NJ yet" });
+    const r = await suggestAvailableNames({ generator: new StaticNameGenerator(), checker: flNameChecker(new MemoryFlNameIndex()), state: "FL", baseName: "Creek 404", designator: "LLC" });
+    expect(r).toMatchObject({ checked: false, reason: expect.stringContaining("hasn't been loaded") });
+  });
+  it("POST /v1/name-suggestions answers, keeps answers, and limits callers", async () => {
+    const store = await seededStore();
+    const w = wire(store);
+    const app = buildServer({ service: w.service, approvals: w.approvals, store, artifacts: new FsArtifactStore("var/test-artifacts"), publicBaseUrl: "http://api.test", apiKeys: { k1: "keystone" }, nameCheckers: { FL: flNameChecker(await index()) }, nameGenerator: new StaticNameGenerator() });
+    await app.ready();
+    const post = (body: object) => app.inject({ method: "POST", url: "/v1/name-suggestions", headers: { "x-api-key": "k1" }, payload: body });
+    const r = await post({ state: "fl", baseName: "Creek 404", designator: "LLC", purpose: "a bakery and catering" });
+    expect(r.json()).toMatchObject({ state: "FL", checked: true, suggestions: [{ name: "Creek 404 Catering LLC" }, {}, {}] });
+    expect((await post({ state: "NJ", baseName: "Creek 404" })).json()).toMatchObject({ checked: false });
+    expect((await post({ state: "FL" })).statusCode).toBe(422);
+    // 20 a minute per account; a kept answer doesn't count.
+    for (let n = 0; n < 19; n++) await post({ state: "FL", baseName: `Creek ${500 + n}`, designator: "LLC" });
+    expect((await post({ state: "FL", baseName: "Creek 999", designator: "LLC" })).statusCode).toBe(429);
+    expect((await post({ state: "fl", baseName: "Creek 404", designator: "LLC", purpose: "a bakery and catering" })).statusCode).toBe(200);
     await app.close();
   });
 });

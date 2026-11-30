@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nameCheckState, nameCheckView, proposedName, takenNameIssue } from "./name-check-view.ts";
+import { nameCheckState, nameCheckView, pickedCheck, proposedName, suggestionsView, takenNameIssue, wantsSuggestions } from "./name-check-view.ts";
 
 /** The intake form's name check (engine GET /v1/name-availability): Florida formations only, for now. */
 
@@ -31,4 +31,27 @@ test("what the form says: taken, a caution, free, or nothing", () => {
 
 test("sending a taken name says what happens if it's sent again", () => {
   assert.match(takenNameIssue("Creek 404 LLC"), /^Creek 404 LLC is taken on Florida's records\. Change it, or send the form again to keep it/);
+});
+
+test("alternatives are looked for when the name is taken or close to an inactive one, not when it is free", () => {
+  assert.equal(wantsSuggestions({ checked: true, available: false }), true);
+  assert.equal(wantsSuggestions({ checked: true, available: true, caution: true }), true);
+  assert.equal(wantsSuggestions({ checked: true, available: true }), false);
+  assert.equal(wantsSuggestions({ checked: false }), false);
+  assert.equal(wantsSuggestions(null), false);
+});
+
+test("the alternatives shown: a line while looking, the free names, or nothing", () => {
+  assert.deepEqual(suggestionsView("pending"), { pending: true, text: "Looking for similar names that are free…" });
+  const one = { baseName: "Creek 405", name: "Creek 405 LLC", detail: "no entity on Florida's records with a name Florida treats as the same, as of Nov 29, 2026" };
+  assert.deepEqual(suggestionsView({ checked: true, suggestions: [one] }), { pending: false, text: "Free on Florida's records:", items: [one] });
+  const two = suggestionsView({ checked: true, suggestions: [one, { baseName: "Creekside 404", name: "Creekside 404 LLC" }] });
+  assert.equal(two && !two.pending && two.items.length, 2);
+  assert.equal(two?.text, "These are free on Florida's records:");
+  assert.equal(suggestionsView({ checked: true, suggestions: [] }), null);
+  assert.equal(suggestionsView({ checked: false }), null);
+  assert.equal(suggestionsView(null), null);
+  // A picked name shows as free at once, with the engine's own words.
+  assert.deepEqual(pickedCheck(one), { checked: true, available: true, detail: one.detail });
+  assert.deepEqual(pickedCheck({ baseName: "Creekside 404", name: "Creekside 404 LLC" }), { checked: true, available: true });
 });

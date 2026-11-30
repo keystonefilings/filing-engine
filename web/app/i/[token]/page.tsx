@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { checkNameForLink } from "@/lib/name-check";
+import { checkNameForLink, suggestNamesForLink } from "@/lib/name-check";
 import { clientPageMetadata, NEUTRAL_CLIENT_METADATA } from "@/lib/firm-icon";
 import { intakeKey, readClientIntake } from "@/lib/session";
 import { filingKind } from "@/lib/intake/forms";
@@ -53,7 +53,7 @@ export default async function ClientIntakePage({ params }: { params: Promise<{ t
       <p className="client2-summary">{kind.summary} After you send this, {brand.name} checks every detail and approves it. Nothing is filed until they do.</p>
       {kind.feeNote ? <p className="client2-fee">{kind.feeNote}</p> : null}
       <div className="intake2">
-        <IntakeForm kind={kind} nonce={link.nonce} action={submitClientIntake.bind(null, token)} checkName={checkNameForLink.bind(null, token)} submitLabel={`Send to ${brand.name}`} consentText={consentText} prefill={prefill} filerName={company.filerName} forClient={brand.name} feeNoteAbove
+        <IntakeForm kind={kind} nonce={link.nonce} action={submitClientIntake.bind(null, token)} checkName={checkNameForLink.bind(null, token)} suggestNames={suggestNamesForLink.bind(null, token)} submitLabel={`Send to ${brand.name}`} consentText={consentText} prefill={prefill} filerName={company.filerName} forClient={brand.name} feeNoteAbove
           footnote={<><p className="client2-note">Next, {brand.name} checks it and approves the filing. Nothing is filed until they do.</p><p className="client2-foot">By sending, you agree to {platformName()}&apos;s <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>; your details are handled under its <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p></>} />
       </div>
       {brand.supportEmail ? <p className="client2-foot">Questions? Email <a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a>.</p> : null}

@@ -41,3 +41,26 @@ export function nameCheckView(r: NameCheckResult | null): { tone: "ok" | "warn" 
 export function takenNameIssue(name: string): string {
   return `${name} is taken on Florida's records. Change it, or send the form again to keep it: the filing will then stop before it reaches the state, and other names will be suggested`;
 }
+
+/** Free alternatives to a name (engine POST /v1/name-suggestions), each checked against the state's records. */
+export type NameSuggestion = { baseName: string; name: string; detail?: string };
+export type NameSuggestionsResult = { checked: false } | { checked: true; suggestions: NameSuggestion[] };
+export type SuggestInput = { baseName: string; designator: string; purpose?: string };
+
+/** Alternatives are looked for when the name is taken, or free only because the entity that had it is inactive. */
+export function wantsSuggestions(r: NameCheckResult | null): boolean {
+  return !!r && r.checked && (!r.available || !!r.caution);
+}
+
+/** What the form shows under a taken name: a line while it looks, then the free names as buttons; null for nothing. */
+export function suggestionsView(r: NameSuggestionsResult | "pending" | null): { pending: true; text: string } | { pending: false; text: string; items: NameSuggestion[] } | null {
+  if (!r) return null;
+  if (r === "pending") return { pending: true, text: "Looking for similar names that are free…" };
+  if (!r.checked || !r.suggestions.length) return null;
+  return { pending: false, text: r.suggestions.length === 1 ? "Free on Florida's records:" : "These are free on Florida's records:", items: r.suggestions };
+}
+
+/** The check a suggestion carries once it is picked: the engine found it clear moments ago. */
+export function pickedCheck(s: NameSuggestion): NameCheckResult {
+  return { checked: true, available: true, ...(s.detail ? { detail: s.detail } : {}) };
+}

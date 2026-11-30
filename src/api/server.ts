@@ -40,6 +40,9 @@ import { partnerGuard } from "../users/partner-guard.js";
 import { FONT_PRESETS, googleFontHref, type FontPreset } from "../settings/fonts.js";
 import type { WebhookDispatcher } from "../webhooks/dispatcher.js";
 import { FilingRequest } from "../domain/filing.js";
+import { RateLimiter } from "../users/rate-limit.js";
+import { suggestAvailableNames, type NameSuggestions } from "../name-resolution/suggest.js";
+import type { NameCandidateGenerator } from "../name-resolution/generator.js";
 
 export interface ApiDeps {
   service: FilingService;
@@ -51,6 +54,8 @@ export interface ApiDeps {
   nameResolution?: NameResolutionService;
   /** Name availability by state (GET /v1/name-availability); Florida's from the state's bulk data. */
   nameCheckers?: import("../name-resolution/checker.js").NameCheckerRegistry;
+  /** Alternatives for POST /v1/name-suggestions (the name-resolution flow's generator); absent: no suggestions. */
+  nameGenerator?: NameCandidateGenerator;
   reviewGate?: ReviewGateService;
   /** Caller API keys: key -> tenantId. Production: hashed keys in the database. */
   apiKeys: Record<string, string>;
@@ -306,6 +311,38 @@ export function buildServer(deps: ApiDeps): FastifyInstance {
     } catch (e) {
       return { state, name, checked: false, reason: (e as Error).message };
     }
+  });
+
+  // A few alternatives to a name that are free in the state (Florida), from the name and the business purpose.
+  // Each call can run the language model, so callers are limited and answers are kept for a while.
+  const suggestPerAccount = new RateLimiter(20, 60_000);
+  const suggestOverall = new RateLimiter(600, 3_600_000);
+  const suggested = new Map<string, { at: number; answer: NameSuggestions }>();
+  const SuggestBody = z.object({
+    state: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/),
+    baseName: z.string().trim().min(2).max(150),
+    designator: z.string().trim().max(40).default(""),
+    purpose: z.string().trim().max(300).optional(),
+    count: z.number().int().min(1).max(5).optional(),
+  });
+  app.post("/v1/name-suggestions", async (req, reply) => {
+    const auth = await authOf(req);
+    if (!auth) return reply.code(401).send({ error: "invalid api key" });
+    const parsed = SuggestBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(422).send({ error: "give state, baseName, and optionally designator, purpose and count" });
+    const b = parsed.data;
+    const checker = deps.nameCheckers?.[b.state as keyof NonNullable<ApiDeps["nameCheckers"]>];
+    if (!checker || !deps.nameGenerator) return { state: b.state, checked: false, reason: `no name suggestions for ${b.state} yet` };
+    const key = [b.state, b.baseName, b.designator, b.purpose ?? "", b.count ?? 3].join("|").toLowerCase();
+    const kept = suggested.get(key);
+    if (kept && Date.now() - kept.at < 15 * 60_000) return { state: b.state, ...kept.answer };
+    if (!suggestOverall.take("all") || !suggestPerAccount.take(auth.tenantId)) return reply.code(429).send({ error: "too many name suggestions right now; try again in a minute" });
+    const answer = await suggestAvailableNames({ generator: deps.nameGenerator, checker, state: b.state as never, baseName: b.baseName, designator: b.designator, purpose: b.purpose, count: b.count });
+    if (answer.checked) {
+      if (suggested.size >= 500) suggested.delete(suggested.keys().next().value!);
+      suggested.set(key, { at: Date.now(), answer });
+    }
+    return { state: b.state, ...answer };
   });
 
   // V35: cancel before anything has started at the state.

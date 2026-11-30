@@ -211,6 +211,17 @@ export const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    id: "name-suggestions", method: "POST", path: "/v1/name-suggestions", group: "Filings", auth: "api_key",
+    summary: "A few free alternatives to a name",
+    description: "Florida only for now. Give the distinctive part of the name (`baseName`), its ending (`designator`, e.g. \"LLC\") and, if you have it, the business `purpose`; alternatives are proposed from those and each is checked the way `GET /v1/name-availability` checks a name. Only names that are clear are returned (not ones free only because an inactive entity had them), up to `count` (3 by default, 5 at most); the list can be shorter, or empty. `checked: false` means no answer (another state, or the index isn't loaded). The same request within 15 minutes gets the same answer. Limited to 20 requests a minute per account.",
+    body: "{ state, baseName, designator?, purpose?, count? }", bodyExample: { state: "FL", baseName: "Creek 404", designator: "LLC", purpose: "Residential rental property" },
+    responses: [
+      { status: 200, description: "The free alternatives.", example: { state: "FL", checked: true, suggestions: [{ baseName: "Creekside Rentals", name: "Creekside Rentals LLC", detail: "no entity on Florida's records with a name Florida treats as the same, as of 2026-11-24" }] } },
+      { status: 422, description: "state or baseName missing, or a field too long." },
+      { status: 429, description: "Too many requests; try again in a minute." },
+    ],
+  },
+  {
     id: "card-billing", method: "PUT", path: "/v1/account/payment-methods/{methodId}/billing", group: "Account", auth: "api_key",
     summary: "Set a saved card's billing details",
     description: "The cardholder as a state's card checkout asks for it: Florida's checkout takes the customer's first and last name, the card's billing address (checked by the processor), a phone number, an email for the receipt, and the name on the card. A Florida filing paid with a card that has none stops before it starts. Send `billing: null` to clear them. A firm's own card takes the same body at `/v1/client-companies/{id}/payment-methods/{methodId}/billing`. Nothing here is card data: the number and security code stay in the card vault.",

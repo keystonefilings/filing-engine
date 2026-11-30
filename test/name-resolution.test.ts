@@ -161,3 +161,15 @@ describe("FilingService name-resolution decision", () => {
     expect(types).toContain("filing.name_resolved");
   });
 });
+
+describe("StaticNameGenerator", () => {
+  it("doesn't add a word the name already has, in any number", async () => {
+    const g = new StaticNameGenerator();
+    const out = await g.generate({ baseName: "The Old Mill Groups", designator: "LLC", state: "FL", count: 6, avoid: [] });
+    expect(out.some((n) => /groups group/i.test(n))).toBe(false);
+    expect(out.slice(0, 2)).toEqual(["The Old Mill Groups Partners", "The Old Mill Groups Holdings"]);
+    const withPurpose = await g.generate({ baseName: "Harbor Rentals", designator: "LLC", purpose: "vacation rental homes", state: "FL", count: 6, avoid: [] });
+    expect(withPurpose.some((n) => /rentals rental/i.test(n))).toBe(false);
+    expect(withPurpose[0]).toBe("Harbor Rentals Vacation");
+  });
+});

@@ -77,10 +77,20 @@ state's folders: `npm run fl-names -- import <dir>` (`<dir>/doc/quarterly/cor/co
   once with an explanation; sending again files it as it is, and the run then stops before the state as above.
   The firm's portal asks with its session, a client link with the link's key, and a firm's public page with
   the platform's key (`PLATFORM_API_KEY`; without it, public pages don't check).
+- **Free alternatives** (`POST /v1/name-suggestions`, `src/name-resolution/suggest.ts`): when the intake
+  form's check finds the name taken, or free only because an inactive entity had it, the form asks once for a
+  few alternatives and shows them under the name as buttons ("These are free on Florida's records:"); picking
+  one puts it in the name box and shows it as free at once. The purpose is further down the form, so once it is
+  filled in (or changed) the list is asked for again with it. A held taken name's message goes once the name changes. The candidates come from the same generator as name resolution, given the name,
+  its ending and the business purpose if the form has one: Claude (`ANTHROPIC_API_KEY`, model
+  `NAME_GENERATOR_MODEL`) or, without a key, word combinations from the name and the purpose. Each candidate is
+  checked against the index and only clear ones are kept (at most 15 checks and two batches per request; up to 3
+  names by default, 5 at most). Answers are kept 15 minutes; requests are limited to 20 a minute per account and
+  600 an hour in all, since each one can call the model. The same three kinds of page ask, with the same keys.
 
 ## Tested
 `test/fl-names.test.ts` (records, the statute's examples, imports including a quarterly zip, the sync's
-rules, the check and the API), `test/fl-names-postgres.test.ts` (the table in a real Postgres), and the
+rules, the check, the suggestions and the API), `web/lib/name-check-view.test.ts` (what the form shows), `test/fl-names-postgres.test.ts` (the table in a real Postgres), and the
 replica runs in `test/florida-checkout.test.ts` (a taken name stops on the first screen). The parser was
 also run on a real daily file (20261124c.txt, 2,362 rows, every row 1,440 characters and parsed), which
 is not kept in the repository since its officer fields name people.

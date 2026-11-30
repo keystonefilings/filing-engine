@@ -122,5 +122,5 @@ export async function bootstrap(opts: { withExecutor: boolean; workerId?: string
   const { SlackChannel } = await import("./inbound/slack.js");
   const twilio = config.twilio.accountSid ? new TwilioChannel({ store, ...config.twilio, webhookUrl: `${config.publicBaseUrl}/v1/inbound/twilio`, webBaseUrl: config.webBaseUrl }) : undefined;
   const slack = config.slack.clientId ? new SlackChannel({ store, ...config.slack, cipher, publicBaseUrl: config.publicBaseUrl, webBaseUrl: config.webBaseUrl, stateSecret: config.approvalSigningSecret }) : undefined;
-  return { store, artifacts, approvals, webhooks, queue, vault, secrets, drift, nameResolution, nameCheckers, flNames, reviewGate, registeredAgents, notifier, email, harness, executor, service, billing, inbound, twilio, slack, agentServices };
+  return { store, artifacts, approvals, webhooks, queue, vault, secrets, drift, nameResolution, nameCheckers, nameGenerator: generator, flNames, reviewGate, registeredAgents, notifier, email, harness, executor, service, billing, inbound, twilio, slack, agentServices };
 }
