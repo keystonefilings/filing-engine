@@ -8,6 +8,14 @@
 <p>Certificate of Status Requested No</p>
 <p>Certified Copy Requested No</p>
 <p>Limited Liability Company Name EVERGLADE HARBOR VENTURES LLC</p>
+<!-- What the form sent, field by field, in capitals as Sunbiz shows it (the replica's way of showing what was typed). -->
+<ul id="sent"></ul>
+<script>
+  new URLSearchParams(location.search).forEach(function (v, k) {
+    if (!v) return;
+    var li = document.createElement("li"); li.textContent = k + " = " + v.toUpperCase(); document.getElementById("sent").appendChild(li);
+  });
+</script>
 <form method="post" action="corefile.html">
   <button type="submit" onclick="alert('Please review the filing for accuracy. If you need to make corrections, do so at this time. The filing information will be added/edited exactly as you have entered it. Once you have submitted the information, your filing cannot be updated, removed, cancelled or refunded.');">Continue</button>
 </form>

@@ -1,5 +1,6 @@
 import type { FilingRequest } from "./filing.js";
 import { hasLlcIndicator, fullLegalName, hasCorpIndicator, hasFlLlcEnding, hasFlCorpEnding, isFlProfessionalName } from "./name.js";
+import { flAgentNeedsSigner } from "./fl-agent.js";
 
 export interface ValidationIssue {
   path: string;
@@ -130,12 +131,17 @@ export function validateFiling(req: FilingRequest): ValidationIssue[] {
       if (f.seriesLlc) err("formation.seriesLlc", "MO Series LLC needs an LLC 1A upload, which is not mapped yet");
     }
 
+    if (req.type === "formation" && req.state !== "FL" && f.mailingAddress) {
+      warn("formation.mailingAddress", `only Florida's form takes a separate mailing address; it isn't filed in ${req.state}`);
+    }
     if (req.type === "formation" && req.state === "FL") {
       const flType = f.floridaEntityType;
       if (!f.mainBusinessAddress) err("formation.mainBusinessAddress", "FL requires the principal place of business address");
       const agent = f.registeredAgent;
       if (!raFromTenant && !agent?.address) err("formation.registeredAgent", "FL requires a registered agent with an address");
       else if (agent?.address && agent.address.state !== "FL") err("formation.registeredAgent.address.state", "FL registered agent must have a Florida address");
+      // A business serving as agent is accepted by a person, who types the agent's signature.
+      if (agent && flAgentNeedsSigner(req, agent)) err("formation.registeredAgent.signerName", `the registered agent ${agent.name} is a business: Florida needs the name of the person who signs for it`);
       if (f.purpose && f.purpose.length > 240) err("formation.purpose", "FL purpose is limited to 240 characters");
       if (isFlProfessionalName(legal, flType) && !f.purpose?.trim()) {
         err("formation.purpose", flType === "llc"

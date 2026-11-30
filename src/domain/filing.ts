@@ -32,6 +32,18 @@ export const Person = z.object({
 });
 export type Person = z.infer<typeof Person>;
 
+/**
+ * A registered agent: a person, or a business (Florida's "Business to serve as RA"). Florida also has a person
+ * type the agent's signature accepting the appointment; for a business that is someone signing for it.
+ */
+export const RegisteredAgent = Person.extend({
+  /** Inferred from the name when absent ("... Registered Agents, Inc." is a business). */
+  kind: z.enum(["individual", "business"]).optional(),
+  /** Florida: who types the agent's signature. A person agent signs for themself when this is absent. */
+  signerName: z.string().trim().min(1).max(40).optional(),
+});
+export type RegisteredAgent = z.infer<typeof RegisteredAgent>;
+
 /** Base name + designator. Rendered per site by domain/name.ts. */
 export const EntityName = z.object({
   baseName: z.string().min(1),
@@ -146,7 +158,12 @@ export const FormationDetails = z.object({
       noticeEmail: z.string().email().optional(),
     })
     .optional(), // NY
-  registeredAgent: Person.optional(),
+  registeredAgent: RegisteredAgent.optional(),
+  /**
+   * FL: a mailing address apart from the principal address (a P.O. box is fine). Left out, or the same
+   * address, ticks "Mailing address same as principal". Other states' formation forms don't ask for one.
+   */
+  mailingAddress: Address.optional(),
   /** Per-filing registered-agent choice: none, the client's own agent (registeredAgent above),
    *  or the filing company provides it (self or third-party, decided by tenant provisioning). */
   registeredAgentChoice: z.enum(["none", "client_provided", "filing_company"]).optional(),

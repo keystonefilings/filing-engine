@@ -115,7 +115,11 @@ export async function saveTenantAgents(_prev: AgentsState, fd: FormData): Promis
     if (!name) { agents[st] = null; continue; }
     const street1 = t(fd, `${st}.street1`, 120), city = t(fd, `${st}.city`, 80), zip = t(fd, `${st}.zip`, 10);
     if (!street1 || !city || !/^\d{5}(-\d{4})?$/.test(zip)) return { error: `Fill in the ${st} agent's street, city and ZIP, or leave its name empty.` };
-    agents[st] = { name, ...(t(fd, `${st}.email`) ? { email: t(fd, `${st}.email`) } : {}), address: { street1, ...(t(fd, `${st}.street2`, 120) ? { street2: t(fd, `${st}.street2`, 120) } : {}), city, state: st, zip } };
+    // Florida: whether the agent is a business, and the person who types its signature (a business needs one).
+    const kind = t(fd, `${st}.kind`), signerName = t(fd, `${st}.signerName`, 40);
+    if (st === "FL" && kind === "business" && !signerName) return { error: "Name the person who signs for the Florida agent: Florida's form needs a person's name even when the agent is a business." };
+    agents[st] = { name, ...(t(fd, `${st}.email`) ? { email: t(fd, `${st}.email`) } : {}),
+      ...(st === "FL" && (kind === "business" || kind === "individual") ? { kind } : {}), ...(st === "FL" && signerName ? { signerName } : {}), address: { street1, ...(t(fd, `${st}.street2`, 120) ? { street2: t(fd, `${st}.street2`, 120) } : {}), city, state: st, zip } };
   }
   try { await engine(s.apiKey, "/v1/account/filing-defaults", { method: "PUT", body: { registeredAgents: agents } }); }
   catch (e) { return { error: e instanceof EngineError && e.status === 422 ? "Each agent's address must be in its own state." : "That didn't save. Try again in a minute." }; }

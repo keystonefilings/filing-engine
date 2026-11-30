@@ -39,7 +39,7 @@ const vault: CardVault = {
 };
 
 const FL_ADDR = { street1: "100 Biscayne Blvd", city: "Miami", state: "FL", zip: "33132" };
-function flRequest() {
+function flRequest(formation: object = {}, portal?: Record<string, unknown>) {
   return FilingRequest.parse({
     tenantId: "keystone", clientCompanyId: "acme-cpa", idempotencyKey: `fl-${Math.random().toString(36).slice(2)}`,
     type: "formation", state: "FL", dryRun: false,
@@ -49,8 +49,10 @@ function flRequest() {
       registeredAgent: { name: "Tessa Agentsson", address: { street1: "1 Capitol Way", street2: "Suite 200", city: "Tallahassee", state: "FL", zip: "32301" } },
       signers: [{ name: "Dana Fields", title: "Authorized Member" }],
       additionalCertificates: { certificateOfStanding: false, certifiedCopy: false },
+      ...formation,
     },
     contact: { firstName: "Dana", lastName: "Fields", phone: "3055550100", email: "dana@example.test" },
+    ...(portal ? { intake: { portal } } : {}),
   });
 }
 
@@ -77,11 +79,11 @@ async function storeWith(card?: { token: string; billing?: boolean }) {
   return store;
 }
 
-async function run(store: MemoryStore, dryRun: boolean, tenantOver: Partial<TenantSettings> = {}) {
+async function run(store: MemoryStore, dryRun: boolean, tenantOver: Partial<TenantSettings> = {}, request = flRequest()) {
   const now = new Date().toISOString();
   const filing: FilingRecord = {
     id: randomUUID(), tenantId: "keystone", clientCompanyId: "acme-cpa", idempotencyKey: `idem-${Math.random()}`,
-    status: "running", request: flRequest(), payloadHash: "h", createdAt: now, updatedAt: now, artifacts: [],
+    status: "running", request, payloadHash: "h", createdAt: now, updatedAt: now, artifacts: [],
   };
   await store.createFiling(filing);
   const executor = new RunExecutor({
@@ -160,6 +162,48 @@ describe("Florida LLC through the state's card checkout (Nov 30 walk)", () => {
       expect(outcome.error).toContain("not mapped past its button");
     }
     expect(intents).toHaveLength(0);
+  });
+
+  it("types a business agent, a separate mailing address, a manager and the intake's signer into the live form's fields", async () => {
+    const PO = { street1: "PO Box 77", city: "Brooklyn", state: "NY", zip: "11219" };
+    const request = flRequest({
+      mainBusinessAddress: { ...FL_ADDR, zip: "33132-0001" },
+      registeredAgent: { name: "Harbor Agent Services Inc", address: { street1: "1 Capitol Way", street2: "Suite 200", city: "Tallahassee", state: "FL", zip: "32301-1234" } },
+      signers: [],
+      authorizedPersons: [{ title: "MGR", name: "Payer, Pat Q", address: { street1: "9 Elm St", street2: "Unit 2", city: "Brooklyn", state: "NY", zip: "11219" } }],
+    }, { flAgentKind: "business", flAgentBusinessName: "Harbor Agent Services Inc", flAgentSignerName: "Tessa Agentsson", flMailingSameAsPrincipal: "", flMailingAddress: PO, flSignerName: "Pat Payer" });
+    const { outcome, steps, notes } = await run(await storeWith({ token: GOOD }), true, {}, request);
+    expect(outcome.kind).toBe("dry_run_stop");
+    expect(notes).toContain("registered agent: a business, signed for by a person");
+    // The replica's review page lists what the form sent, field by field.
+    const reviewDom = await (async () => {
+      for (const s of steps.filter((x) => x.screenKey === "fl.review")) for (const id of s.artifactIds) {
+        const a = await artifacts.get(id);
+        if (a?.meta.contentType === "text/html") return a.body.toString("utf8");
+      }
+      return "";
+    })();
+    const sent = [...reviewDom.matchAll(/<li>([a-z0-9_]+) = ([^<]*)<\/li>/g)].reduce<Record<string, string>>((o, m) => ({ ...o, [m[1]!]: m[2]!.replace(/&amp;/g, "&") }), {});
+    expect(sent).toMatchObject({
+      ra_name_corp_name: "HARBOR AGENT SERVICES INC", ra_addr1: "1 CAPITOL WAY", ra_addr2: "SUITE 200", ra_city: "TALLAHASSEE", ra_zip: "323011234", ra_signature: "TESSA AGENTSSON",
+      princ_zip: "331320001", princ_cntry: "US",
+      mail_addr1: "PO BOX 77", mail_city: "BROOKLYN", mail_st: "NY", mail_zip: "11219", mail_cntry: "US",
+      off1_name_title: "MGR", off1_name_last_name: "PAYER", off1_name_first_name: "PAT", off1_name_m_name: "Q", off1_name_addr1: "9 ELM ST, UNIT 2", off1_name_cntry: "US",
+      signature: "PAT PAYER",
+    });
+    for (const absent of ["ra_name_last_name", "ra_name_first_name", "same_addr_flag"]) expect(sent[absent]).toBeUndefined();
+  });
+
+  it("a person agent and no separate mailing address tick 'same as principal'", async () => {
+    const { steps } = await run(await storeWith({ token: GOOD }), true);
+    let dom = "";
+    for (const s of steps.filter((x) => x.screenKey === "fl.review")) for (const id of s.artifactIds) { const a = await artifacts.get(id); if (!dom && a?.meta.contentType === "text/html") dom = a.body.toString("utf8"); }
+    expect(dom).toContain("<li>same_addr_flag = ON</li>");
+    expect(dom).toContain("<li>ra_name_last_name = AGENTSSON</li>");
+    expect(dom).toContain("<li>ra_name_first_name = TESSA</li>");
+    expect(dom).toContain("<li>ra_signature = TESSA AGENTSSON</li>");
+    expect(dom).toContain("<li>signature = DANA FIELDS</li>");
+    expect(dom).not.toContain("ra_name_corp_name");
   });
 
   it("files LLCs for real; the corporation and LP stay dry runs; all three pay with a card", () => {

@@ -1,5 +1,7 @@
 import type { Dialog } from "playwright";
 import { renderName, hasFlLlcEnding } from "../../domain/name.js";
+import type { Address } from "../../domain/filing.js";
+import { FL_LIMITS, flAgentFields, flLlcSignerName, flMailingAddress, parsePersonName, type PersonName } from "../../domain/fl-agent.js";
 import type { ScreenStep, SiteAdapter, StepContext, SubmissionEvidence } from "../types.js";
 import { FL_SCREENS, FL_CORP_FORM, FL_LP_FORM, FL_CHECKOUT } from "./intents.js";
 import { flAccount } from "../../settings/accounts.js";
@@ -35,30 +37,80 @@ function formation(ctx: StepContext) {
   if (!f) throw new Error("formation details missing");
   return f;
 }
-const splitName = (n: string): [string, string] => { const p = n.trim().split(/\s+/); return p.length >= 2 ? [p[0]!, p.slice(1).join(" ")] : ["", n]; };
+/** A value for a box on the form, refused (not cut short) when longer than the box takes. */
+function fit(value: string, max: number, what: string): string {
+  const v = value.trim();
+  if (v.length > max) throw new Error(`FL form: ${what} is ${v.length} characters; Sunbiz takes ${max} ("${v}")`);
+  return v;
+}
+/** Sunbiz's ZIP boxes take 9 characters: ZIP+4 goes in without its dash. */
+const flZip = (zip: string) => zip.replace(/-/g, "");
+
+/**
+ * An address into one of the form's blocks, by the live field names (Nov 30): princ_ and mail_ have
+ * addr1, addr2, city, st, zip, cntry; the agent's (ra_) has no state or country (fixed FL, US).
+ */
+async function fillAddress(ctx: StepContext, prefix: "princ" | "mail" | "ra", a: Address, what: string) {
+  await ctx.setByName(`${prefix}_addr1`, fit(a.street1, FL_LIMITS.street, `the ${what} street`));
+  if (a.street2) await ctx.setByName(`${prefix}_addr2`, fit(a.street2, FL_LIMITS.street, `the ${what} suite line`));
+  await ctx.setByName(`${prefix}_city`, fit(a.city, FL_LIMITS.city, `the ${what} city`));
+  if (prefix !== "ra") await ctx.setByName(`${prefix}_st`, a.state);
+  await ctx.setByName(`${prefix}_zip`, flZip(a.zip));
+  if (prefix !== "ra") await ctx.setByName(`${prefix}_cntry`, "US");
+}
+
+/** A person's name into Sunbiz's Last, First, Initial and Title (Sr., Jr.) boxes (`<prefix>_last_name` ...). */
+async function fillPersonName(ctx: StepContext, prefix: string, n: PersonName, what: string) {
+  await ctx.setByName(`${prefix}_last_name`, fit(n.last, FL_LIMITS.lastName, `${what}'s last name`));
+  if (n.first) await ctx.setByName(`${prefix}_first_name`, fit(n.first, FL_LIMITS.firstName, `${what}'s first name`));
+  if (n.initial) await ctx.setByName(`${prefix}_m_name`, n.initial.slice(0, FL_LIMITS.initial));
+  if (n.suffix) await ctx.setByName(`${prefix}_title_name`, fit(n.suffix, FL_LIMITS.suffix, `${what}'s suffix`));
+}
 
 async function fillPrincipalAndAgent(ctx: StepContext) {
   const f = formation(ctx);
   const a = f.mainBusinessAddress;
   if (!a) throw new Error("FL requires the principal place of business address");
-  await ctx.setByName("princ_addr1", a.street1);
-  if (a.street2) await ctx.setByName("princ_addr2", a.street2);
-  await ctx.setByName("princ_city", a.city);
-  await ctx.setByName("princ_st", a.state);
-  await ctx.setByName("princ_zip", a.zip);
-  await ctx.setByName("princ_cntry", "US");
-  await ctx.setByName("same_addr_flag", true);
-  const agent = ctx.filing.registeredAgentResolution?.agent ?? f.registeredAgent ?? ctx.client.registeredAgent;
+  await fillAddress(ctx, "princ", a, "principal address");
+  // A separate mailing address (the walk's filing had one), else "Mailing address same as principal address".
+  const mail = flMailingAddress(ctx.filing.request);
+  if (mail) await fillAddress(ctx, "mail", mail, "mailing address");
+  else await ctx.setByName("same_addr_flag", true);
+
+  const resolved = ctx.filing.registeredAgentResolution;
+  const agent = resolved?.agent ?? f.registeredAgent ?? ctx.client.registeredAgentsByState?.FL ?? ctx.client.registeredAgent;
   if (!agent?.address) throw new Error("FL requires a registered agent with a Florida address");
   if (agent.address.state !== "FL") throw new Error("FL registered agent must have a Florida address");
-  const [first, last] = splitName(agent.name);
-  if (first) await ctx.setByName("ra_name_first_name", first);
-  await ctx.setByName("ra_name_last_name", last);
-  await ctx.setByName("ra_addr1", agent.address.street1);
-  if (agent.address.street2) await setSuiteAfter(ctx, "ra_addr1", agent.address.street2);
-  await ctx.setByName("ra_city", agent.address.city);
-  await ctx.setByName("ra_zip", agent.address.zip);
-  await ctx.setByName("ra_signature", agent.name);
+  // The intake's separate boxes describe the filing's own agent, not one the firm saved or the filing company provides.
+  const own = !!f.registeredAgent && (!resolved || resolved.source === "client_provided") && agent.name === f.registeredAgent.name;
+  const ra = flAgentFields(ctx.filing.request, agent, own);
+  if (ra.kind === "business") {
+    const entity = renderName(f.name, "FL").nameField;
+    if (ra.businessName.trim().toUpperCase() === entity.trim().toUpperCase()) throw new Error("FL: the registered agent must be different from the entity being filed");
+    await ctx.setByName("ra_name_corp_name", fit(ra.businessName, FL_LIMITS.businessName, "the agent's business name"));
+  } else {
+    await fillPersonName(ctx, "ra_name", ra.name, "the agent");
+  }
+  await fillAddress(ctx, "ra", agent.address, "agent's");
+  await ctx.setByName("ra_signature", fit(ra.signer, FL_LIMITS.signature, "the agent's signature"));
+  await ctx.note(ra.kind === "business" ? "registered agent: a business, signed for by a person" : "registered agent: a person");
+}
+
+/** Managers / officers / partners (off1 to off6): title, a person's name or an entity's, and an address. */
+async function fillOfficer(ctx: StepContext, n: number, p: { title?: string; name?: string; entityName?: string; address?: Address }) {
+  const pre = `off${n}_name`;
+  if (p.title) await ctx.setByName(`${pre}_title`, fit(p.title, FL_LIMITS.title, `person ${n}'s title`));
+  if (p.entityName) await ctx.setByName(`${pre}_corp_name`, fit(p.entityName, FL_LIMITS.businessName, `person ${n}'s entity name`));
+  else if (p.name) await fillPersonName(ctx, pre, parsePersonName(p.name), `person ${n}`);
+  if (p.address) {
+    // No suite box here: the suite goes on the street line.
+    const street = p.address.street2 ? `${p.address.street1}, ${p.address.street2}` : p.address.street1;
+    await ctx.setByName(`${pre}_addr1`, fit(street, FL_LIMITS.street, `person ${n}'s street`));
+    await ctx.setByName(`${pre}_city`, fit(p.address.city, FL_LIMITS.city, `person ${n}'s city`));
+    await ctx.setByName(`${pre}_st`, p.address.state);
+    await ctx.setByName(`${pre}_zip`, flZip(p.address.zip));
+    await ctx.setByName(`${pre}_cntry`, "US");
+  }
 }
 async function fillEffectiveAndCerts(ctx: StepContext) {
   const f = formation(ctx);
@@ -71,22 +123,9 @@ async function fillEffectiveAndCerts(ctx: StepContext) {
 }
 async function fillCorrespondence(ctx: StepContext) {
   const r = ctx.filing.request;
-  await ctx.setByName("ret_name", `${r.contact.firstName} ${r.contact.lastName}`);
-  await ctx.setByName("ret_email_addr", r.contact.email);
-  await ctx.setByName("email_addr_verify", r.contact.email);
-}
-
-/**
- * The form repeats "Suite, Apt. #, etc." for the principal, mailing and agent addresses. The agent's is
- * the text field right after its street line (ra_addr1); it is filled only when its label reads as one.
- */
-async function setSuiteAfter(ctx: StepContext, anchorName: string, value: string) {
-  const { fields } = await ctx.resolve({ screenKey: "fl.form", title: "Suite line", intents: [] });
-  const inputs = fields.filter((f) => f.visible && f.kind !== "hidden" && f.kind !== "button");
-  const i = inputs.findIndex((f) => f.name === anchorName);
-  const next = i >= 0 ? inputs[i + 1] : undefined;
-  if (!next?.name || !/suite|apt/i.test(next.label)) throw new Error(`FL form: no suite line after ${anchorName}; the agent's suite cannot be entered`);
-  await ctx.setByName(next.name, value);
+  await ctx.setByName("ret_name", fit(`${r.contact.firstName} ${r.contact.lastName}`, FL_LIMITS.correspondenceName, "the correspondence name"));
+  await ctx.setByName("ret_email_addr", fit(r.contact.email, FL_LIMITS.email, "the correspondence email"));
+  await ctx.setByName("email_addr_verify", r.contact.email.trim());
 }
 
 /** Accepts the browser alerts an action raises (window.alert / confirm), then stops listening. */
@@ -158,7 +197,10 @@ const payment: ScreenStep = {
     }
     // Not the irreversible click: it opens the state's card checkout, where Submit Payment is.
     await ctx.clickButton(/^credit card payment$/i);
-    await ctx.page.getByText(/Customer Information/i).first().waitFor({ state: "visible", timeout: 60_000 });
+    await ctx.page.getByText(/Customer Information/i).filter({ visible: true }).first().waitFor({ state: "visible", timeout: 60_000 }).catch(async () => {
+      const where = new URL(ctx.page.url());
+      throw new Error(`the state's card checkout didn't open after Credit Card Payment: ${where.host}${where.pathname} "${await ctx.page.title().catch(() => "")}" ${(await bodyText(ctx).catch(() => "")).replace(/\s+/g, " ").slice(0, 200)}`);
+    });
   },
 };
 
@@ -190,12 +232,21 @@ async function choose(ctx: StepContext, key: string, want: (o: FieldOption) => b
 const startsWithCode = (code: string) => (o: FieldOption) => o.value.toUpperCase() === code || new RegExp(`^${code}\\b`, "i").test(o.label.trim());
 
 /** After Next on Customer Info: the processor may offer a corrected address before the card form opens. */
+/** What the checkout shows as wrong (its validation messages), for an error that says why it didn't move on. */
+async function checkoutProblems(ctx: StepContext): Promise<string> {
+  const shown = await ctx.page.locator(".invalid-feedback, .field-validation-error, .validation-summary-errors, .text-danger, .alert, [role=alert]")
+    .filter({ visible: true }).allInnerTexts().catch(() => [] as string[]);
+  const msgs = [...new Set(shown.map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, 5);
+  return msgs.length ? msgs.join(" | ") : `no message shown (${new URL(ctx.page.url()).pathname})`;
+}
+
 async function settleAddressVerification(ctx: StepContext) {
   const page = ctx.page;
-  const card = page.getByText(/Credit Card Number/i).first();
-  const verify = page.locator("[role=dialog], .modal").filter({ hasText: /Address Verification/i }).first();
+  // The live checkout carries these words in hidden parts of the page too: wait for a visible one.
+  const card = page.getByText(/Credit Card Number/i).filter({ visible: true }).first();
+  const verify = page.locator("[role=dialog], .modal").filter({ hasText: /Address Verification/i }).filter({ visible: true }).first();
   await card.or(verify).first().waitFor({ state: "visible", timeout: 30_000 }).catch(async () => {
-    throw new Error(`FL checkout did not accept the customer information: ${(await bodyText(ctx)).replace(/\s+/g, " ").slice(0, 300)}`);
+    throw new Error(`FL checkout did not accept the customer information: ${await checkoutProblems(ctx)}`);
   });
   if (await verify.isVisible()) {
     // The walk kept the preselected "Recommended Address" (the processor's spelling of the same
@@ -266,7 +317,7 @@ const checkoutCard: ScreenStep = {
     await ctx.clickButton(/^next\b/i);
     const submit = ctx.page.getByRole("button", { name: /^submit payment$/i });
     await submit.waitFor({ state: "visible", timeout: 30_000 }).catch(async () => {
-      throw new Error(`FL checkout did not accept the card: ${(await bodyText(ctx)).replace(/\s+/g, " ").slice(0, 300)}`);
+      throw new Error(`FL checkout did not accept the card: ${await checkoutProblems(ctx)}`);
     });
     // Step 4 repeats what will be charged ("Visa ****8761"); it must be the card typed.
     const last4 = cardRefsForFiling(ctx.filing, ctx.tenant, ctx.client)[0]?.last4;
@@ -307,8 +358,8 @@ async function confirmFlSubmission(ctx: StepContext): Promise<SubmissionEvidence
   // recorded on the way: until the receipt loads, the page may still hold the card fields, and this
   // step is not masked.
   const page = ctx.page;
-  const receipt = page.getByText(/Payment Receipt Confirmation/i).first();
-  const processing = page.getByText(/Your payment is being processed/i).first();
+  const receipt = page.getByText(/Payment Receipt Confirmation/i).filter({ visible: true }).first();
+  const processing = page.getByText(/Your payment is being processed/i).filter({ visible: true }).first();
   const deadline = Date.now() + 120_000;
   for (;;) {
     if (await receipt.isVisible().catch(() => false)) break;
@@ -349,19 +400,16 @@ const llcForm: ScreenStep = {
     const name = renderName(f.name, "FL").nameField;
     if (!hasFlLlcEnding(name)) throw new Error("FL LLC name needs an LLC ending (LLC, L.L.C., Limited Liability Company, PLLC, P.L.L.C. or Chartered)");
     await fillEffectiveAndCerts(ctx);
-    await ctx.setByName("corp_name", name);
+    await ctx.setByName("corp_name", fit(name, FL_LIMITS.entityName, "the LLC name"));
     await fillPrincipalAndAgent(ctx);
     if (f.purpose) await ctx.setByName("purpose", f.purpose.slice(0, 240));
     await fillCorrespondence(ctx);
-    const signer = f.signers[0] ?? f.members[0] ?? ctx.client.defaultSigner;
-    await ctx.setByName("signature", signer?.name ?? (f.registeredAgent?.name ?? ""));
-    for (const [i, person] of f.authorizedPersons.entries()) {
-      const n = i + 1;
-      await ctx.setByName(`off${n}_name_title`, person.title);
-      if (person.entityName) await ctx.setByName(`off${n}_name_corp_name`, person.entityName);
-      else if (person.name) { const [fn, ln] = splitName(person.name); if (fn) await ctx.setByName(`off${n}_name_first_name`, fn); await ctx.setByName(`off${n}_name_last_name`, ln); }
-      if (person.address) { await ctx.setByName(`off${n}_name_addr1`, person.address.street1); await ctx.setByName(`off${n}_name_city`, person.address.city); await ctx.setByName(`off${n}_name_st`, person.address.state); await ctx.setByName(`off${n}_name_zip`, person.address.zip); }
-    }
+    // The member or authorized representative who signs: the intake's "Name typed as the electronic
+    // signature", else the filing's signer or first member. Never the agent's name.
+    const signer = flLlcSignerName(ctx.filing.request, ctx.client.defaultSigner?.name);
+    if (!signer) throw new Error("FL LLC needs the name of the member or authorized representative who signs (intake flSignerName, or formation.signers)");
+    await ctx.setByName("signature", fit(signer, FL_LIMITS.signature, "the electronic signature"));
+    for (const [i, person] of f.authorizedPersons.entries()) await fillOfficer(ctx, i + 1, person);
   },
   async advance(ctx) { await ctx.clickButton(/^continue$/i); },
 };
@@ -384,13 +432,7 @@ const corpForm: ScreenStep = {
     await ctx.setByName("signature", inc.name);
     if (f.purpose) await ctx.setByName("purpose", f.purpose.slice(0, 240)); else await ctx.setByName("purpose_flag", true);
     await fillCorrespondence(ctx);
-    for (const [i, person] of f.authorizedPersons.entries()) {
-      const n = i + 1;
-      await ctx.setByName(`off${n}_name_title`, person.title);
-      if (person.entityName) await ctx.setByName(`off${n}_name_corp_name`, person.entityName);
-      else if (person.name) { const [fn, ln] = splitName(person.name); if (fn) await ctx.setByName(`off${n}_name_first_name`, fn); await ctx.setByName(`off${n}_name_last_name`, ln); }
-      if (person.address) { await ctx.setByName(`off${n}_name_addr1`, person.address.street1); await ctx.setByName(`off${n}_name_city`, person.address.city); await ctx.setByName(`off${n}_name_st`, person.address.state); await ctx.setByName(`off${n}_name_zip`, person.address.zip); }
-    }
+    for (const [i, person] of f.authorizedPersons.entries()) await fillOfficer(ctx, i + 1, person);
   },
   async advance(ctx) { await ctx.clickButton(/^continue$/i); },
 };
@@ -408,10 +450,9 @@ const lpForm: ScreenStep = {
     await fillCorrespondence(ctx);
     for (const [i, gp] of f.generalPartners.entries()) {
       const n = i + 1;
-      if (gp.entityName) { await ctx.setByName(`off${n}_name_corp_name`, gp.entityName); if (gp.documentNumber) await ctx.setByName(`off${n}_name_doc_number`, gp.documentNumber); }
-      else if (gp.name) { const [fn, ln] = splitName(gp.name); if (fn) await ctx.setByName(`off${n}_name_first_name`, fn); await ctx.setByName(`off${n}_name_last_name`, ln); }
-      if (gp.address) { await ctx.setByName(`off${n}_name_addr1`, gp.address.street1); await ctx.setByName(`off${n}_name_city`, gp.address.city); await ctx.setByName(`off${n}_name_st`, gp.address.state); await ctx.setByName(`off${n}_name_zip`, gp.address.zip); }
-      await ctx.setByName(`off${n}_name_signature`, gp.signature);
+      await fillOfficer(ctx, n, { name: gp.name, entityName: gp.entityName, address: gp.address });
+      if (gp.entityName && gp.documentNumber) await ctx.setByName(`off${n}_name_doc_number`, gp.documentNumber);
+      await ctx.setByName(`off${n}_name_signature`, fit(gp.signature, FL_LIMITS.signature, `partner ${n}'s signature`));
     }
   },
   async advance(ctx) { await ctx.clickButton(/^continue$/i); },

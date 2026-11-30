@@ -1,9 +1,10 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Florida Limited Liability Company Filing</title></head>
 <body>
-<!-- Replica of Sunbiz's one-page LLC form (coretype.exe), field names as the adapter fills them. Test data only. -->
+<!-- Replica of Sunbiz's one-page LLC form (coretype.exe), with the live form's field names (read Nov 30). Test data only.
+     The live form posts; this one sends its values in the URL so the replica review page can show what was typed. -->
 <h1>Florida Limited Liability Company Filing</h1>
-<form method="post" action="coredisp.html">
+<form method="get" action="coredisp.html">
 <h2>Filing Information</h2>
 <p>If an effective date is required for this filing, enter here
   <label for="mm">(MM</label><input id="mm" name="eff_date_mm" size="2">
@@ -51,11 +52,12 @@
 
 <h2>Name And Address of Person(s) Authorized to Manage LLC</h2>
 <p><label for="o1t">Title</label> <input id="o1t" name="off1_name_title" size="4"> (MGR, AMBR, AP or other designated title(s))</p>
-<p><label for="o1l">Last Name</label> <input id="o1l" name="off1_name_last_name"> <label for="o1f">First Name</label> <input id="o1f" name="off1_name_first_name"></p>
+<p><label for="o1l">Last Name</label> <input id="o1l" name="off1_name_last_name"> <label for="o1f">First Name</label> <input id="o1f" name="off1_name_first_name">
+   <label for="o1i">Initial</label> <input id="o1i" name="off1_name_m_name" size="1"> <label for="o1x">Title (Sr., Jr., etc.)</label> <input id="o1x" name="off1_name_title_name" size="3"></p>
 <p><label for="o1e">Entity Name to serve as MGR, AMBR, AP or other designated title(s)</label> <input id="o1e" name="off1_name_corp_name"></p>
 <p><label for="o1a">Street Address</label> <input id="o1a" name="off1_name_addr1"></p>
 <p><label for="o1c">City,</label> <input id="o1c" name="off1_name_city"> <label for="o1s">State</label> <input id="o1s" name="off1_name_st" size="2"></p>
-<p><label for="o1z">Zip Code</label> <input id="o1z" name="off1_name_zip" size="10"></p>
+<p><label for="o1z">Zip Code</label> <input id="o1z" name="off1_name_zip" size="10"> <label for="o1n">Country</label> <input id="o1n" name="off1_name_cntry" size="2"></p>
 
 <p>Please review the filing for accuracy. If you need to make corrections, do so at this time. The filing information will be added/edited exactly as you have entered it. Once you have submitted the information, your filing cannot be updated, removed, cancelled or refunded.</p>
 <button type="submit">Continue</button> <button type="reset">Reset</button>

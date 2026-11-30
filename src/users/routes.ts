@@ -170,6 +170,9 @@ const ProfileBody = z.object({
   registeredAgents: z.partialRecord(z.enum(["NY", "NJ", "FL", "MO"]), z.union([z.object({
     name: z.string().trim().min(2).max(160),
     email: z.string().email().optional(),
+    /** Florida: a person or a business, and who types the agent's signature (needed for a business). */
+    kind: z.enum(["individual", "business"]).optional(),
+    signerName: z.string().trim().min(2).max(40).optional(),
     address: z.object({ street1: z.string().trim().min(2).max(120), street2: z.string().trim().max(120).optional(), city: z.string().trim().min(2).max(80), state: z.enum(["NY", "NJ", "FL", "MO"]), zip: z.string().regex(/^\d{5}(-\d{4})?$/) }),
   }), z.null()])).optional()
     .refine((m) => !m || Object.entries(m).every(([st, a]) => !a || a.address.state === st), { message: "each agent's address must be in its own state" }),
@@ -956,7 +959,7 @@ export function registerUsers(app: FastifyInstance, deps: UsersDeps): void {
     organizer: PersonIn.nullable().optional(), filer: PersonIn.nullable().optional(), signer: PersonIn.nullable().optional(),
     /** V31: also CC'd on the state's copies (adapters/copies.ts); null clears it. */
     copyEmail: z.string().trim().toLowerCase().email().nullable().optional(),
-    registeredAgents: z.partialRecord(z.enum(["NY", "NJ", "FL", "MO"]), z.union([z.object({ name: z.string().trim().min(2).max(160), email: z.string().email().optional(), address: AddressIn }), z.null()])).optional()
+    registeredAgents: z.partialRecord(z.enum(["NY", "NJ", "FL", "MO"]), z.union([z.object({ name: z.string().trim().min(2).max(160), email: z.string().email().optional(), kind: z.enum(["individual", "business"]).optional(), signerName: z.string().trim().min(2).max(40).optional(), address: AddressIn }), z.null()])).optional()
       .refine((m) => !m || Object.entries(m).every(([st, a]) => !a || a.address.state === st), { message: "each agent's address must be in its own state" }),
   });
   app.put("/v1/account/filing-defaults", async (req, reply) => {
