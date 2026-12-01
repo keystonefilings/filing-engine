@@ -1,37 +1,75 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><title>Payment Information (replica)</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><script src="_chrome.js"></script><title>Payment Information (replica)</title>
 <script>
-function corp() { return /(^|\s)(CORPORATION|CORP\.?|INCORPORATED|INC\.?|LIMITED|LTD\.?)$/.test(sessionStorage.getItem('ny-name') || ''); }
+// Laid out as Payment Information was recorded on 2026-12-01: every fee row shown ($0.00 when not
+// ordered), "Drawdown Account" preselected, the account list with no label of its own, the balance
+// blank until an account is picked, and File Document greying the page before the Confirmation page.
+function el(id) { return document.getElementById(id); }
+function corp() { return /(^|\s)(CORPORATION|CORP\.?|INCORPORATED|INC\.?|LIMITED|LTD\.?)$/.test(sessionStorage.getItem("ny-name") || ""); }
+function record() { return new URLSearchParams(location.search).get("p9_tra_record_id") || ""; }
 function taxOnShares() {
   // The replica charges Tax Law s.180: 5 cents a share without par value, 1/20 of 1% of total par value, at least $10.
-  var s = JSON.parse(sessionStorage.getItem('ny-shares') || '{"shares":0,"par":0}');
+  var s = JSON.parse(sessionStorage.getItem("ny-shares") || '{"shares":0,"par":0}');
   if (!corp() || !(s.shares > 0)) return 0;
   var raw = s.par ? s.shares * s.par * 0.0005 : s.shares * 0.05;
   return Math.max(Math.round(raw * 100) / 100, 10);
 }
 function fees() {
-  var rows = [[corp() ? 'Certificate Filing Fee' : 'Certificate Filing Fee', corp() ? 125 : 200], ['Tax on Shares', taxOnShares()]];
-  [['plain','Plain Copy',5],['certified','Certified Copy',10],['existence','Certificate of Existence',25]].forEach(function (x) { if (document.getElementById(x[0]).checked) rows.push([x[1], x[2]]); });
+  var rows = [["Certificate Filing Fee :", corp() ? 125 : 200], ["Tax on Shares :", taxOnShares()]];
+  [["plain", "Plain Copy Fee :", 5], ["certified", "Certified Copy Fee :", 10], ["existence", "Certificate of Existence Fee :", 25]].forEach(function (x) { rows.push([x[1], el(x[0]).checked ? x[2] : 0]); });
   var total = rows.reduce(function (s, r) { return s + r[1]; }, 0);
-  document.getElementById('fees').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>$' + r[1].toFixed(2) + '</td></tr>'; }).join('') + '<tr><td>TOTAL FEE</td><td>$' + total.toFixed(2) + '</td></tr>';
+  el("fees").innerHTML = rows.map(function (r) { return "<tr><td>" + r[0] + "</td><td>$" + r[1].toFixed(2) + "</td></tr>"; }).join("") + "<tr><td>TOTAL FEE :</td><td>$" + total.toFixed(2) + "</td></tr>";
 }
-function onPay(v) { setTimeout(function () { document.getElementById('dd-part').hidden = v !== 'dd'; }, 300); }
-window.addEventListener('DOMContentLoaded', fees);
-</script></head><body><p>Replica of the NY Department of State On-Line Filing System for engine tests, laid out as docs/portal-maps/ny-dos-corporations.md (2026-11-24) describes it. Not affiliated with NY DOS.</p>
-<div>Department of State · Form a Corporation or Business ▸ Division of Corporations On-Line Filing System</div>
-<nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav>
-<h1>Payment Information</h1>
-<h3>Optional Information</h3><p><label for="ref">Customer Reference Number</label> <input id="ref" type="text"></p><p><label for="fein">FEIN</label> <input id="fein" type="text"></p>
-<h3>Additional Services</h3>
-<p><label><input type="checkbox" id="plain" onchange="fees()"> Plain Copy ($5.00)</label></p>
-<p><label><input type="checkbox" id="certified" onchange="fees()"> Certified Copy ($10.00)</label></p>
-<p><label><input type="checkbox" id="existence" onchange="fees()"> Certificate of Existence ($25.00)</label></p>
-<h3>Fee Information</h3><table id="fees"></table>
-<h3>E-mail Address</h3><p>Please provide an e-mail address to send the filing receipts and related documents</p>
-<p><label for="dist">Distribution E-mail Address</label> <input id="dist" type="email" value="filings@keystone.example" readonly></p><p><label for="cc">Cc E-mail Address</label> <input id="cc" type="email"></p>
-<h3>Payment</h3>
-<fieldset><legend>*Select One</legend><label><input type="radio" name="pay" value="card" onchange="onPay(this.value)"> Credit Card</label> <label><input type="radio" name="pay" value="dd" onchange="onPay(this.value)"> Drawdown Account</label></fieldset>
-<div id="dd-part" hidden><p><label for="dd">Drawdown Account</label> <select id="dd"><option value="">--Select One--</option><option value="F12">KEYSTONE FILINGS LLC - F12</option></select></p><p>Account Balance $0.00</p></div>
-<p>Card payments redirect to the processor and come back.</p>
-<h3>Payment Authorization</h3><p><label><input type="checkbox" id="auth"> By checking this box I authorize that the total fee listed above will be charged to my credit card or drawdown account.</label></p>
-<p>Refund Policy: DOS does not refund fees.</p>
-<p><button type="button" onclick="history.back()">&lt; Go Back</button> <button type="button" onclick="if (document.getElementById('auth').checked) location.href='filed.html'">File Document</button></p></body></html>
+// The balance is filled in place once an account is picked: "$.00" for zero, as DOS writes it.
+function pick() {
+  setTimeout(function () {
+    var b = sessionStorage.getItem("ny-balance") || ".00";
+    el("bal").textContent = !el("dd").value || b === "none" ? "" : "$" + (Number(b) ? Number(b).toFixed(2) : ".00");
+  }, 300);
+}
+function fileDocument() {
+  if (!el("auth").checked) { el("err").textContent = "1 error has occurred: Payment Authorization is required."; el("err").hidden = false; return; }
+  // DOS greys the page with a spinner and disables both buttons while it files (about 14 s live).
+  el("busy").hidden = false;
+  Array.prototype.forEach.call(document.querySelectorAll("button"), function (b) { b.disabled = true; });
+  setTimeout(function () {
+    if (sessionStorage.getItem("ny-outcome") === "error") {
+      location.href = "payment.html?p9_filing_type=DLLC&p9_tra_record_id=" + record() + "&clear=9&failed=1";
+      return;
+    }
+    location.href = "filed.html?p22_tra_record_id=" + record() + "&p22_ssl_result_message=APPROVAL&clear=22";
+  }, 2500);
+}
+window.addEventListener("DOMContentLoaded", function () {
+  el("title").textContent = (corp() ? "Certificate of Incorporation for a Domestic Business Corporation (For Profit)" : "Articles of Organization for a Domestic Limited Liability Company") + " - Payment Information";
+  el("heading-name").textContent = sessionStorage.getItem("ny-form-name") || "";
+  if (new URLSearchParams(location.search).get("failed")) { el("err").textContent = "1 error has occurred: The document could not be filed. (replica)"; el("err").hidden = false; }
+  fees();
+});
+</script></head><body><script>NYC.efiling();</script>
+<h1 id="title">Payment Information</h1>
+<div id="err" role="alert" hidden></div>
+<p>ARTICLES OF ORGANIZATION<br>OF<br><span id="heading-name"></span></p>
+<h2>Optional Information</h2>
+<div class="row"><label for="ref">Customer Reference Number:</label> <input id="ref" type="text"></div>
+<div class="row"><label for="fein">Federal Employee Identification Number of Entity Being Formed (FEIN):</label> <input id="fein" type="text"></div>
+<h2>Additional Services</h2>
+<div class="row"><input type="checkbox" id="plain" onchange="fees()"><label for="plain">Plain Copy ($ 5.00)</label></div>
+<div class="row"><input type="checkbox" id="certified" onchange="fees()"><label for="certified">Certified Copy ($ 10.00)</label></div>
+<div class="row"><input type="checkbox" id="existence" onchange="fees()"><label for="existence">Certificate of Existence ($ 25.00)</label></div>
+<h2>Fee Information</h2><table id="fees"></table>
+<h2>E-mail Address</h2>
+<p>Please provide an e-mail address to send the filing receipts and related documents :</p>
+<div class="row"><label>Distribution E-mail Address :</label> <span>filings@keystone.example</span></div>
+<div class="row"><label for="cc">Cc E-mail Address:</label> <input id="cc" type="email"></div>
+<h2>Payment</h2>
+<fieldset><legend>* Select One:</legend><label><input type="radio" name="pay" value="card"> Credit Card</label> <label><input type="radio" name="pay" value="dd" checked> Drawdown Account</label></fieldset>
+<div class="row"><span></span> <select id="dd" onchange="pick()"><option value="">--Select One --</option><option value="F12">KEYSTONE FILINGS LLC - F12</option></select></div>
+<div class="row"><label>Account Balance</label> <span id="bal"></span></div>
+<div class="row"><label>Payment Redirect</label> <span>Credit Card payments will be redirected to our credit card payment processor to process your payment. After processing the payment is complete you will be returned to this site.</span></div>
+<h2>Payment Authorization</h2>
+<p>Please check the box below to authorize payment:</p>
+<div class="row"><input type="checkbox" id="auth"><label for="auth">By checking this box I authorize that the total fee listed above will be charged to my credit card or drawdown account.</label></div>
+<div class="row"><label>Refund Policy</label> <span>The Department of State's Division of Corporations is required to collect the fee for documents filed with the Department of State or services provided pursuant to the applicable statute. The Department of State does not refund fees collected for filed documents or completed services.</span></div>
+<p><button type="button" onclick="history.back()">&lt; Go Back</button> <button type="button" onclick="fileDocument()">File Document</button></p>
+<div id="busy" hidden><span aria-label="processing"></span></div>
+</body></html>

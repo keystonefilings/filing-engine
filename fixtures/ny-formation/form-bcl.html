@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><title>Certificate of Incorporation for a Domestic Business Corporation (replica)</title><script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><script src="_chrome.js"></script><title>Certificate of Incorporation for a Domestic Business Corporation (replica)</title><script>
 function later(fn) { setTimeout(fn, 300); }
 function show(id, on) { document.getElementById(id).hidden = !on; }
 function val(id) { return (document.getElementById(id) || {}).value || ""; }
@@ -13,12 +13,15 @@ function next() {
   if (incName !== val('sig')) return fail('The Name of the Incorporator and the Signature of the Incorporator must be the same.');
   if (val('share-value') === 'PV' && !(Number(val('par')) > 0)) return fail('Par Value Amount is required');
   sessionStorage.setItem('ny-shares', JSON.stringify({ shares: Number(val('shares')), par: val('share-value') === 'PV' ? Number(val('par')) : 0 }));
-  location.href = 'review.html';
+  var id = sessionStorage.getItem('ny-record') || String(1900000 + Math.floor(Math.random() * 90000));
+  sessionStorage.setItem('ny-record', id);
+  sessionStorage.setItem('ny-form-name', val('corp-name'));
+  location.href = 'review.html?p6_tra_record_id=' + id;
 }
 window.addEventListener('DOMContentLoaded', function () { carry('corp-name'); });
-</script></head><body><p>Replica of the NY Department of State On-Line Filing System for engine tests, laid out as docs/portal-maps/ny-dos-corporations.md (2026-11-24) describes it. Not affiliated with NY DOS.</p>
-<div>Department of State · Form a Corporation or Business ▸ Division of Corporations On-Line Filing System</div>
-<nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav>
+</script></head><body><script>NYC.efiling();</script>
+<!-- Laid out from the Nov 24 map; the business corporation's form was not on the Dec 1 recording, so its
+     labels ("Check if applicable", "Address 2") and its read-only, prefilled name are as mapped then. -->
 <h1>CERTIFICATE OF INCORPORATION</h1>
 <div id="err" role="alert" hidden></div>
 <h3>Opening Statement</h3><p><label><input type="checkbox"> Include following statement (not required by statute)</label> I, the undersigned, a natural person of at least eighteen (18) years of age...</p>

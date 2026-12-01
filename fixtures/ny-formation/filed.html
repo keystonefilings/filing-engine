@@ -1,3 +1,17 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><title>Filed (replica)</title></head><body><p>Replica of the NY Department of State On-Line Filing System for engine tests, laid out as docs/portal-maps/ny-dos-corporations.md (2026-11-24) describes it. Not affiliated with NY DOS.</p>
-<div>Department of State · Form a Corporation or Business ▸ Division of Corporations On-Line Filing System</div>
-<nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav><h1>Filing submitted</h1><p>This page is never reached in a dry run.</p></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><script src="_chrome.js"></script><title>Confirmation (replica)</title><script>
+// The page after File Document, as recorded on 2026-12-01 (efiling page 22, reached with
+// ?p22_tra_record_id=<id>&p22_ssl_result_message=APPROVAL&clear=22). The DOS ID and file number here
+// are made up; live they are a 7-digit DOS ID and a 12-digit number starting with the date (YYMMDD).
+function corp() { return /(^|\s)(CORPORATION|CORP\.?|INCORPORATED|INC\.?|LIMITED|LTD\.?)$/.test(sessionStorage.getItem("ny-name") || ""); }
+window.addEventListener("DOMContentLoaded", function () {
+  document.getElementById("title").textContent = (corp() ? "Certificate of Incorporation for a Domestic Business Corporation (For Profit)" : "Articles of Organization for a Domestic Limited Liability Company") + " - Confirmation";
+  document.getElementById("entity").textContent = sessionStorage.getItem("ny-form-name") || "";
+});
+</script></head><body><script>NYC.efiling();</script>
+<h1 id="title">Confirmation</h1>
+<h2>Confirmation page</h2>
+<p>Your document has been submitted for filing.</p>
+<p>DOS ID : 9900001<br>Entity Name : <span id="entity"></span><br>File Number : 991231000001</p>
+<p>A filing acknowledgement will be emailed to you at the email address you provided. If you have any questions or if you do not receive your filing acknowledgement, please contact the Department of State at Corporations@dos.ny.gov .</p>
+<p><button type="button" onclick="location.href = 'home.html'">Return Home</button></p>
+<p>release 1.0</p></body></html>

@@ -13,7 +13,10 @@ import type { RunRecord } from "../src/store/types.js";
 
 /*
  * NY DOS formation against the replica in fixtures/ny-formation, laid out as the portal map of
- * 2026-11-24 describes the signed-in service-company system (docs/portal-maps/ny-dos-corporations.md).
+ * 2026-11-24 describes the signed-in service-company system (docs/portal-maps/ny-dos-corporations.md)
+ * and as the recording of 2026-12-01 showed the live pages (docs/walks/ny-dos-2026-12-01.md): the
+ * ecorp and efiling shells, the long form's live labels, Payment Information's unlabelled account list.
+ * test/ny-filing-confirmation.test.ts covers File Document and the Confirmation page.
  */
 const addr = (street1: string) => ({ street1, city: "Brooklyn", state: "NY", zip: "11201" });
 
@@ -24,9 +27,9 @@ function nyLlc(over: Record<string, unknown> = {}): Record<string, unknown> {
     formation: {
       name: { baseName: "Hudson Ledger", designator: "LLC" }, county: "Kings",
       managementStructure: "member_managed", effectiveDate: "upon_filing",
-      serviceOfProcess: { mode: "manual", person: { name: "Hudson Ledger LLC", address: addr("40 Water St") }, noticeEmail: "notices@hudson.example" },
+      serviceOfProcess: { mode: "manual", person: { name: "Hudson Ledger LLC", address: { ...addr("40 Water St"), street2: "Suite 5" } }, noticeEmail: "notices@hudson.example" },
       organizer: { name: "Dana Park", address: addr("7 Front St") },
-      filer: { name: "Keystone Filings LLC", address: addr("1 Main St") },
+      filer: { name: "Keystone Filings LLC", address: { ...addr("1 Main St"), street2: "Floor 2" } },
       members: [{ name: "Dana Park" }],
       additionalCertificates: { certificateOfStanding: true },
     },
@@ -72,9 +75,9 @@ beforeAll(async () => {
 });
 afterAll(async () => { await harness.close(); await fx.close(); delete process.env.NY_FORMATION_URL; });
 
-async function domOf(run: RunRecord, screenKey: string): Promise<string> {
-  const step = run.steps.find((s) => s.screenKey === screenKey && s.note === "filled");
-  if (!step) throw new Error(`no filled step for ${screenKey}`);
+async function domOf(run: RunRecord, screenKey: string, note = "filled"): Promise<string> {
+  const step = run.steps.find((s) => s.screenKey === screenKey && s.note === note);
+  if (!step) throw new Error(`no "${note}" step for ${screenKey}`);
   for (const id of step.artifactIds) {
     const a = await artifacts.get(id);
     if (a?.meta.kind === "dom_snapshot") return a.body.toString("utf8");
@@ -111,33 +114,65 @@ describe("NY DOS formation (dry run)", () => {
     expect(selected(m, "dd", "F12")).toBe(true);
     expect(valueOf(m, "deposit")).toBe("230.00");
     expect(checked(m, "auth")).toBe(false);
-    expect(run.steps.some((s) => /dry run: draw-down deposit of \$230\.00 into KEYSTONE FILINGS LLC - F12 prepared, not authorized/.test(s.note ?? ""))).toBe(true);
+    // The balance shows once the account is picked, written "$.00" for zero.
+    expect(run.steps.some((s) => s.note === "dry run: draw-down deposit of $230.00 into KEYSTONE FILINGS LLC - F12 prepared, not authorized (balance $0.00)")).toBe(true);
 
     // The long form: repeated labels landed in their own sections.
     const d = await domOf(run, "ny.filing");
-    expect(valueOf(d, "llc-name")).toBe("HUDSON LEDGER LLC");
-    expect(selected(d, "county", "Kings")).toBe(true);
+    expect(valueOf(d, "llc-name")).toBe("Hudson Ledger LLC"); // empty on the live form: typed, not carried over
+    expect(selected(d, "county", "KINGS")).toBe(true);
     expect(valueOf(d, "sop-name")).toBe("Hudson Ledger LLC");
     expect(valueOf(d, "sop-addr1")).toBe("40 Water St");
+    expect(valueOf(d, "sop-addr2")).toBe("Suite 5"); // the unlabelled box under Address
+    expect(checked(d, "sop-email-on")).toBe(true); // "Include following statement (not required by statute)"
     expect(valueOf(d, "sop-email1")).toBe("notices@hudson.example");
+    expect(valueOf(d, "sop-email2")).toBe("notices@hudson.example");
     expect(valueOf(d, "org-name")).toBe("Dana Park");
     expect(valueOf(d, "org-addr1")).toBe("7 Front St");
+    expect(valueOf(d, "org-addr2")).toBeUndefined(); // no second line given
     expect(valueOf(d, "filer-name")).toBe("Keystone Filings LLC");
     expect(valueOf(d, "filer-addr1")).toBe("1 Main St");
+    expect(valueOf(d, "filer-addr2")).toBe("Floor 2"); // the box labelled only "*"
     expect(valueOf(d, "ra-addr1")).toBeUndefined(); // the registered agent clause stays off
+    expect(checked(d, "ra-on")).toBe(false);
+    expect(checked(d, "mgmt-on")).toBe(true); // the management clause is ticked, not left greyed out
     expect(d).toMatch(/value="members"[^>]*checked/);
+    expect(checked(d, "eff-on")).toBe(false); // upon filing: the clause stays off
+    expect(checked(d, "open-on")).toBe(false);
     expect(valueOf(d, "sig")).toBe("Dana Park");
+    expect(run.steps.some((s) => /^DOS transaction record \d+ /.test(s.note ?? ""))).toBe(true);
 
-    // Payment: draw-down account, the extra service ticked, Payment Authorization never ticked.
+    // Payment: draw-down account (preselected, its list unlabelled), the extra service ticked, Payment Authorization never ticked.
     const p = await domOf(run, "ny.payment");
     expect(p).toMatch(/value="dd"[^>]*checked/);
-    expect(selected(p, "dd", "F12")).toBe(true);
+    // The account is picked after the page is filled and captured (its balance is the service company's),
+    // just before the File Document guard.
+    expect(selected(p, "dd", "F12")).toBe(false);
+    expect(selected(await domOf(run, "ny.payment", "dry run stop before File Document"), "dd", "F12")).toBe(true);
     expect(checked(p, "existence")).toBe(true);
     expect(checked(p, "plain")).toBe(true); // the portal's plainCopy answer
     expect(checked(p, "certified")).toBe(false);
     expect(valueOf(p, "ref")).toBe("ACME-42");
     expect(valueOf(p, "cc")).toBe("cc@acme.example");
     expect(checked(p, "auth")).toBe(false);
+    expect(run.steps.some((s) => s.screenKey === "ny.payment" && s.note === "dry run: draw-down balance $0.00 (no deposit was made) against the total $230.00")).toBe(true);
+    expect(run.steps.some((s) => s.screenKey === "ny.payment" && s.note === "fee check: ok")).toBe(true);
+  });
+
+  it("reaches the deposit page from a formation page, whose menu has only Home", async () => {
+    // The efiling pages' menu bar has only "Home"; Replenish DD Account is on the ecorp pages.
+    process.env.NY_FORMATION_URL = `${fx.url}/ny-formation/selection.html`;
+    process.env.NY_DOS_DEPOSIT_URL = `${fx.url}/ny-formation/replenish.html`;
+    try {
+      const run = await dryRun(nyLlc());
+      expect(run.status).toBe("completed");
+      expect(run.error).toContain('dry run stopped before "File Document"');
+      expect(run.steps.some((s) => s.note === '"Replenish DD Account" is not in this page\'s menu (/ny-formation/selection.html); opening the Drawdown Deposit page by its address')).toBe(true);
+      expect(valueOf(await domOf(run, "ny.replenish"), "deposit")).toBe("230.00");
+    } finally {
+      process.env.NY_FORMATION_URL = `${fx.url}/ny-formation/home.html`;
+      delete process.env.NY_DOS_DEPOSIT_URL;
+    }
   });
 
   it("files a business corporation's Certificate of Incorporation with the incorporator's typed signature", async () => {

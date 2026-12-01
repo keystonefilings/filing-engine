@@ -6,7 +6,7 @@ import { NameUnavailable, type ScreenStep, type SiteAdapter, type StepContext } 
 import { NY_SCREENS } from "../ny-formation/intents.js";
 import { copyCc } from "../copies.js";
 import {
-  drawdownPaymentStep, fillAttestation, fillFilerInformation, homeStep, noteTransactionNumber, openReplenish, replenish,
+  drawdownPaymentStep, fillAttestation, fillFilerInformation, homeStep, noteTransactionNumber, NY_DOS_HOME_URL, openReplenish, replenish,
   tickPlainCopyIfAsked, verifyExactMatch,
 } from "../ny-dos/common.js";
 import { NY_AMENDMENT, NY_CHANGE, NY_CHANGE_TYPES, NY_COPY, NY_DISSOLUTION, NY_STATUS } from "./intents.js";
@@ -85,8 +85,9 @@ function previewStep(screen: ScreenIntents, entity: (ctx: StepContext) => NyDosE
 const adapterBase = {
   site: "NY" as const,
   complete: false,
-  // The signed-in home page (Screen A); its address was not readable in the recording, so set NY_DOS_HOME_URL once seen.
-  entryUrl: () => process.env.NY_DOS_HOME_URL ?? "https://filings.dos.ny.gov/ords/r/corpanc/efiling",
+  // The signed-in home page (Screen A), in the ecorp application whose menu has "Replenish DD Account"
+  // (recording of 2026-12-01); the efiling application's pages have only "Home" in their menu.
+  entryUrl: () => process.env.NY_DOS_HOME_URL ?? NY_DOS_HOME_URL,
   // The service company's NY DOS login and saved browser session, per tenant (as formation and E-Submission).
   profileKey: (ctx: Pick<StepContext, "tenant">) => `ny:${ctx.tenant.tenantId}`,
   credentialKey: (ctx: Pick<StepContext, "tenant">) => tenantVaultKey(ctx.tenant, ctx.tenant.nyGovCredentialKey),
@@ -108,7 +109,8 @@ export const nyDissolutionAdapter: SiteAdapter = {
   key: "ny-dissolution",
   steps: [
     openReplenish, replenish,
-    homeStep(NY_SCREENS.home, /^articles of dissolution: domestic limited liability company$/i, "Articles of Dissolution: Domestic Limited Liability Company"),
+    // The home page reads "Articles of Dissolution - Domestic Limited Liability Company" (Dec 1); the Nov 24 map wrote a colon.
+    homeStep(NY_SCREENS.home, /^articles of dissolution\s*[-:–]\s*domestic limited liability company$/i, "Articles of Dissolution - Domestic Limited Liability Company"),
     entitySearchStep(NY_DISSOLUTION.search, (ctx) => dissolution(ctx).entity),
     {
       screen: NY_DISSOLUTION.form,
@@ -192,7 +194,7 @@ export const nyCertificateOfChangeAdapter: SiteAdapter = {
   key: "ny-certificate-of-change",
   steps: [
     openReplenish, replenish,
-    homeStep(NY_SCREENS.home, /^certificate of change: by entity$/i, "Certificate of Change: By Entity"),
+    homeStep(NY_SCREENS.home, /^certificate of change\s*[-:–]\s*by entity$/i, "Certificate of Change - By Entity"),
     entitySearchStep(NY_CHANGE.search, (ctx) => change(ctx).entity),
     {
       screen: NY_CHANGE.selection,

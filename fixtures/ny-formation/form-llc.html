@@ -1,41 +1,119 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><title>Articles of Organization for a Domestic Limited Liability Company (replica)</title><script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><script src="_chrome.js"></script><title>Articles of Organization for a Domestic Limited Liability Company (replica)</title><script>
+// Laid out as the live long form was recorded on 2026-12-01: region titles, "Check if Applicable:" rows
+// whose box reads "Include following statement (not required by statute)", each clause's fields greyed
+// out until its box is ticked, an empty Name box, and second address lines with no label of their own.
 function later(fn) { setTimeout(fn, 300); }
-function show(id, on) { document.getElementById(id).hidden = !on; }
-function val(id) { return (document.getElementById(id) || {}).value || ""; }
-function carry(id) { var n = sessionStorage.getItem("ny-name") || ""; var el = document.getElementById(id); el.value = n; el.setAttribute("value", n); }
-function fail(msg) { var e = document.getElementById("err"); e.textContent = "1 error has occurred: " + msg; e.hidden = false; }
-</script>
-<script>
+function el(id) { return document.getElementById(id); }
+function val(id) { return (el(id) || {}).value || ""; }
+function enable(ids, on) { ids.forEach(function (id) { el(id).disabled = !on; }); }
+function clause(box, ids) { later(function () { enable(ids, el(box).checked); if (box === "eff-on") effMode(); }); }
+function sopMode(v) { later(function () { el("sop-enter").hidden = v !== "enter"; el("sop-select").hidden = v !== "select"; }); }
+function effMode() { later(function () { el("eff-value").disabled = !(el("eff-on").checked && el("eff-date").checked); }); }
+function fail(msg) { var e = el("err"); e.textContent = "1 error has occurred: " + msg; e.hidden = false; }
 function next() {
-  var need = [['county','County'],['org-name','Organizer Name'],['org-addr1','Organizer Address'],['org-city','Organizer City'],['org-zip','Organizer Postal Code'],['sig','Signature'],['filer-name','Filer Name'],['filer-addr1','Filer Address'],['filer-city','Filer City'],['filer-zip','Filer Postal Code']];
-  for (var i = 0; i < need.length; i++) if (!val(need[i][0])) return fail(need[i][1] + ' is required');
-  if (!document.querySelector('input[name=sopmode]:checked')) return fail('Service of Process: select one');
-  location.href = 'review.html';
+  var need = [["llc-name", "Name"], ["county", "County"], ["org-name", "Organizer Name"], ["sig", "Signature"], ["filer-name", "Filer Name"], ["filer-addr1", "Filer Address"], ["filer-city", "Filer City"], ["filer-zip", "Filer Postal Code"]];
+  if (document.querySelector("input[name=sopmode]:checked").value === "enter") {
+    need = need.concat([["sop-name", "Service of Process Name"], ["sop-addr1", "Service of Process Address"], ["sop-city", "Service of Process City"], ["sop-zip", "Service of Process Postal Code"]]);
+  } else if (!val("sop-company")) return fail("Select a Service Company");
+  for (var i = 0; i < need.length; i++) if (!val(need[i][0])) return fail(need[i][1] + " is required");
+  if (el("sop-email-on").checked && (!val("sop-email1") || val("sop-email1") !== val("sop-email2"))) return fail("E-mail and Confirm E-mail must match");
+  if (el("eff-on").checked && el("eff-date").checked && !val("eff-value")) return fail("Effective Date is required");
+  var id = sessionStorage.getItem("ny-record") || String(1900000 + Math.floor(Math.random() * 90000));
+  sessionStorage.setItem("ny-record", id);
+  sessionStorage.setItem("ny-form-name", val("llc-name"));
+  sessionStorage.setItem("ny-county", val("county"));
+  location.href = "review.html?p6_tra_record_id=" + id;
 }
-window.addEventListener('DOMContentLoaded', function () { carry('llc-name'); });
-</script></head><body><p>Replica of the NY Department of State On-Line Filing System for engine tests, laid out as docs/portal-maps/ny-dos-corporations.md (2026-11-24) describes it. Not affiliated with NY DOS.</p>
-<div>Department of State · Form a Corporation or Business ▸ Division of Corporations On-Line Filing System</div>
-<nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav>
-<h1>Articles of Organization for a Domestic Limited Liability Company</h1>
+window.addEventListener("DOMContentLoaded", function () { el("heading-name").textContent = sessionStorage.getItem("ny-name") || ""; });
+</script></head><body><script>NYC.efiling();</script>
+<h1>Articles of Organization for a Domestic Limited Liability Company - Filing</h1>
 <div id="err" role="alert" hidden></div>
-<h3>Opening Statement</h3><p><label><input type="checkbox"> Include following statement (not required by statute)</label> THE UNDERSIGNED, being a natural person of at least eighteen (18) years of age...</p>
-<h3>LLC Name</h3><p><label for="llc-name">*Name</label> <input id="llc-name" type="text" readonly></p><p><label for="llc-en">English Translation</label> <input id="llc-en" type="text"></p>
-<h3>Purposes</h3><p><label><input type="checkbox"> Check if applicable</label> to engage in any lawful act or activity</p>
-<h3>County</h3><p><label for="county">*County</label> <select id="county"><option value="">-- Select --</option><option value="Albany">Albany</option><option value="Bronx">Bronx</option><option value="Kings">Kings</option><option value="New York">New York</option><option value="Queens">Queens</option></select></p>
-<h3>Service of Process</h3>
-<fieldset><legend>Select One*</legend><label><input type="radio" name="sopmode" value="enter" onchange="later(function(){show('sop-enter',true);show('sop-select',false);})"> Enter SOP information</label> <label><input type="radio" name="sopmode" value="select" onchange="later(function(){show('sop-select',true);show('sop-enter',false);})"> Select a Service Company</label></fieldset>
-<div id="sop-enter" hidden><p><button type="button">The LLC</button></p><p><label for="sop-name">SOP Name</label> <input id="sop-name" type="text"></p><p><label for="sop-addr1">Address</label> <input id="sop-addr1" type="text"></p><p><label for="sop-addr2">Address 2</label> <input id="sop-addr2" type="text"></p><p><label for="sop-city">City</label> <input id="sop-city" type="text"></p><p><label for="sop-state">State</label> <select id="sop-state"><option value="NY" selected>NY</option><option value="NJ">NJ</option><option value="FL">FL</option><option value="CT">CT</option></select></p><p><label for="sop-zip">Postal Code</label> <input id="sop-zip" type="text"></p>
-<p><label><input type="checkbox" id="sop-email-on" onchange="later(function(){show('sop-email',document.getElementById('sop-email-on').checked);})"> Include the SOP E-mail statement</label></p>
-<div id="sop-email" hidden><p><label for="sop-email1">E-mail</label> <input id="sop-email1" type="email"></p><p><label for="sop-email2">Confirm E-mail</label> <input id="sop-email2" type="email"></p></div></div>
-<div id="sop-select" hidden><p><label for="sop-company">Select Service Company</label> <select id="sop-company"><option value="">-- Select Service Company --</option><option value="REGISTERED AGENTS INC.">REGISTERED AGENTS INC.</option><option value="CORPORATION SERVICE COMPANY">CORPORATION SERVICE COMPANY</option></select></p><p style="color:red">If you select a service company, DOS gives that company your contact details, including your email.</p></div>
-<h3>Registered Agent</h3><p><label><input type="checkbox" onchange="later(function(){show('ra',true);})"> Check if applicable</label></p><div id="ra" hidden><p><label for="ra-name">RA Name</label> <input id="ra-name" type="text"></p><p><label for="ra-addr1">Address</label> <input id="ra-addr1" type="text"></p><p><label for="ra-addr2">Address 2</label> <input id="ra-addr2" type="text"></p><p><label for="ra-city">City</label> <input id="ra-city" type="text"></p><p><label for="ra-state">State</label> <select id="ra-state"><option value="NY" selected>NY</option><option value="NJ">NJ</option><option value="FL">FL</option><option value="CT">CT</option></select></p><p><label for="ra-zip">Postal Code</label> <input id="ra-zip" type="text"></p></div>
-<h3>Management Structure</h3><p><label><input type="checkbox" id="mgmt-on" onchange="later(function(){show('mgmt',document.getElementById('mgmt-on').checked);})"> Check if applicable</label></p>
-<div id="mgmt" hidden><fieldset><legend>Select One*</legend><label><input type="radio" name="mgmt" value="members"> One or more members</label><br><label><input type="radio" name="mgmt" value="class-members"> A class or classes of members</label><br><label><input type="radio" name="mgmt" value="managers"> One or more managers</label><br><label><input type="radio" name="mgmt" value="class-managers"> A class or classes of managers</label></fieldset></div>
-<h3>Effective Date</h3><p><label><input type="checkbox" id="eff-on" onchange="later(function(){show('eff',document.getElementById('eff-on').checked);})"> Check if applicable</label></p>
-<div id="eff" hidden><fieldset><legend>Select One*</legend><label><input type="radio" name="effmode" value="upon" onchange="later(function(){show('eff-date',false);})"> Upon filing</label> <label><input type="radio" name="effmode" value="date" onchange="later(function(){show('eff-date',true);})"> On a date</label></fieldset><p id="eff-date" hidden><label for="eff-value">Effective Date</label> <input id="eff-value" type="text"></p></div>
-<h3>Dissolution Date</h3><p><label><input type="checkbox"> Check if applicable</label></p>
-<h3>Liability Statement</h3><p><label><input type="checkbox"> Check if applicable</label> indemnification</p>
-<h3>Organizer</h3><p><button type="button">Service Company Address</button> <button type="button">SOP Address</button></p><p><label for="org-name">Organizer Name</label> <input id="org-name" type="text"></p><p><label for="org-addr1">Address</label> <input id="org-addr1" type="text"></p><p><label for="org-addr2">Address 2</label> <input id="org-addr2" type="text"></p><p><label for="org-city">City</label> <input id="org-city" type="text"></p><p><label for="org-state">State</label> <select id="org-state"><option value="NY" selected>NY</option><option value="NJ">NJ</option><option value="FL">FL</option><option value="CT">CT</option></select></p><p><label for="org-zip">Postal Code</label> <input id="org-zip" type="text"></p>
-<h3>Signature</h3><p>I certify that I have read the above statements, I am authorized to sign these Articles of Organization, that the above statements are true and correct to the best of my knowledge and belief and that my signature typed below constitutes my signature.</p><p><label for="sig">*Signature</label> <input id="sig" type="text"></p>
-<h3>Filer</h3><p><button type="button">Service Company Address</button> <button type="button">SOP Address</button> <button type="button">Organizer Address</button></p><p><label for="filer-name">Filer Name</label> <input id="filer-name" type="text"></p><p><label for="filer-addr1">Address</label> <input id="filer-addr1" type="text"></p><p><label for="filer-addr2">Address 2</label> <input id="filer-addr2" type="text"></p><p><label for="filer-city">City</label> <input id="filer-city" type="text"></p><p><label for="filer-state">State</label> <select id="filer-state"><option value="NY" selected>NY</option><option value="NJ">NJ</option><option value="FL">FL</option><option value="CT">CT</option></select></p><p><label for="filer-zip">Postal Code</label> <input id="filer-zip" type="text"></p>
+<p>ARTICLES OF ORGANIZATION<br>OF<br><span id="heading-name"></span><br>Under Section 203 of the Limited Liability Company Law</p>
+
+<h2>Opening Statement (optional)</h2>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="open-on"><label for="open-on">Include following statement (not required by statute - do not check if the organizer is a business entity)</label></span></div>
+<p>THE UNDERSIGNED, being a natural person of at least eighteen (18) years of age, and acting as the organizer of the limited liability company hereby being formed under Section 203 of the Limited Liability Company Law of the State of New York certifies that:</p>
+
+<h2>Limited Liability Company Name</h2>
+<p>The name of the limited liability company is:</p>
+<div class="row"><label for="llc-name">* Name</label> <input id="llc-name" type="text"></div>
+<div class="row"><label for="llc-en">English Translation</label> <input id="llc-en" type="text"></div>
+
+<h2>Purposes (optional)</h2>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="purp-on"><label for="purp-on">Include following statement (not required by statute)</label></span></div>
+<p>To engage in any lawful act or activity within the purposes for which limited liability companies may be organized pursuant to Limited Liability Company Law ...</p>
+
+<h2>County</h2>
+<p>The county, within this state, in which the office of the limited liability company is to be located is:</p>
+<div class="row"><label for="county">* County</label> <select id="county"><option value="">-- Select One --</option><option value="ALBANY">ALBANY</option><option value="BRONX">BRONX</option><option value="KINGS">KINGS</option><option value="NEW YORK">NEW YORK</option><option value="QUEENS">QUEENS</option></select></div>
+
+<h2>Service of Process (Enter Service of Process Information or Select from list of Service of Process Companies)</h2>
+<p>The Secretary of State is designated as agent of the limited liability company upon whom process against it may be served. The address within or without this state to which the Secretary of State shall mail a copy of any process against the limited liability company served upon him or her is:</p>
+<fieldset><legend>* Select One</legend><label><input type="radio" name="sopmode" value="enter" checked onchange="sopMode('enter')"> enter Service of Process information OR</label> <label><input type="radio" name="sopmode" value="select" onchange="sopMode('select')"> select a Service Company</label></fieldset>
+<div id="sop-enter">
+<div class="row"><button type="button" onclick="el('sop-name').value = 'THE LLC'">The LLC</button></div>
+<div class="row"><label for="sop-name">* Service of Process Name</label> <input id="sop-name" type="text"></div>
+<div class="row"><label for="sop-addr1">* Address</label> <input id="sop-addr1" type="text"></div>
+<div class="row"><label for="sop-addr2"></label> <input id="sop-addr2" type="text"></div>
+<div class="row"><label for="sop-city">* City</label> <input id="sop-city" type="text"></div>
+<div class="row"><label for="sop-state">* State</label> <select id="sop-state"><option value="NY" selected>NY</option><option value="NJ">NJ</option><option value="FL">FL</option><option value="CT">CT</option></select></div>
+<div class="row"><label for="sop-zip">* Postal Code</label> <input id="sop-zip" type="text"></div>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="sop-email-on" onchange="clause('sop-email-on', ['sop-email1', 'sop-email2'])"><label for="sop-email-on">Include following statement (not required by statute)</label></span></div>
+<p>The email address to which the Secretary of State shall email a notice of the fact that process against the corporation has been served electronically upon the Secretary of State is:</p>
+<div class="row"><label for="sop-email1">E-mail</label> <input id="sop-email1" type="email" disabled></div>
+<div class="row"><label for="sop-email2">Confirm E-mail</label> <input id="sop-email2" type="email" disabled></div>
+</div>
+<div id="sop-select" hidden><div class="row"><label for="sop-company">Select Service Company</label> <select id="sop-company"><option value="">-- Select Service Company --</option><option value="REGISTERED AGENTS INC.">REGISTERED AGENTS INC.</option><option value="CORPORATION SERVICE COMPANY">CORPORATION SERVICE COMPANY</option></select></div><p style="color:red">If you select a service company, DOS gives that company your contact details, including your email.</p></div>
+
+<h2>Registered Agent (Enter Registered Agent Information or Select from list of Registered Agent Companies) (optional)</h2>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="ra-on" onchange="clause('ra-on', ['ra-mode-enter', 'ra-mode-select', 'ra-name', 'ra-addr1', 'ra-addr2', 'ra-city', 'ra-state', 'ra-zip'])"><label for="ra-on">Include following statement (not required by statute)</label></span></div>
+<p>The limited liability company designates the following as its registered agent upon whom process against it may be served within the State of New York is:</p>
+<fieldset><legend>* Select One</legend><label><input type="radio" name="ramode" id="ra-mode-enter" value="enter" checked disabled> enter Registered Agent information OR</label> <label><input type="radio" name="ramode" id="ra-mode-select" value="select" disabled> select a Registered Agent Company</label></fieldset>
+<div class="row"><label for="ra-name">* Registered Agent Name</label> <input id="ra-name" type="text" disabled></div>
+<div class="row"><label for="ra-addr1">* Address</label> <input id="ra-addr1" type="text" disabled></div>
+<div class="row"><label for="ra-addr2"></label> <input id="ra-addr2" type="text" disabled></div>
+<div class="row"><label for="ra-city">* City</label> <input id="ra-city" type="text" disabled></div>
+<div class="row"><label for="ra-state">* State</label> <select id="ra-state" disabled><option value="NY" selected>NY</option></select></div>
+<div class="row"><label for="ra-zip">* Postal Code</label> <input id="ra-zip" type="text" disabled></div>
+
+<h2>Management Structure (optional)</h2>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="mgmt-on" onchange="clause('mgmt-on', ['mgmt-1', 'mgmt-2', 'mgmt-3', 'mgmt-4'])"><label for="mgmt-on">Include following statement (not required by statute)</label></span></div>
+<p>The limited liability company is to be managed by:</p>
+<fieldset><legend>* Select One</legend><label><input type="radio" name="mgmt" id="mgmt-1" value="members" checked disabled> One or more members</label><br><label><input type="radio" name="mgmt" id="mgmt-2" value="class-members" disabled> A class or classes of members</label><br><label><input type="radio" name="mgmt" id="mgmt-3" value="managers" disabled> One or more managers</label><br><label><input type="radio" name="mgmt" id="mgmt-4" value="class-managers" disabled> A class or classes of managers</label></fieldset>
+
+<h2>Effective Date (optional)</h2>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="eff-on" onchange="clause('eff-on', ['eff-upon', 'eff-date'])"><label for="eff-on">Include following statement (not required by statute)</label></span></div>
+<p>The existence of the limited liability company shall begin:</p>
+<fieldset><legend>* Select One</legend><label><input type="radio" name="effmode" id="eff-upon" value="upon" checked disabled onchange="effMode()"> upon filing of these Articles of Organization with the Department of State</label> <label><input type="radio" name="effmode" id="eff-date" value="date" disabled onchange="effMode()"> on</label> <input id="eff-value" type="text" disabled> <span class="calendar"></span></fieldset>
+
+<h2>Dissolution Date (optional)</h2>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="dis-on" onchange="clause('dis-on', ['dis-perp', 'dis-date', 'dis-value'])"><label for="dis-on">Include following statement (not required by statute)</label></span></div>
+<p>The duration of the limited liability company is:</p>
+<fieldset><legend>* Select One</legend><label><input type="radio" name="dismode" id="dis-perp" value="perpetual" checked disabled> The limited liability company shall have a perpetual existence</label> <label><input type="radio" name="dismode" id="dis-date" value="date" disabled> The latest date on which the limited liability company is to dissolve is</label> <input id="dis-value" type="text" disabled> <span class="calendar"></span></fieldset>
+
+<h2>Liability Statement (optional)</h2>
+<div class="row"><label>Check if Applicable:</label> <span><input type="checkbox" id="liab-on"><label for="liab-on">Include following statement (not required by statute)</label></span></div>
+<p>The limited liability company shall defend, indemnify and hold harmless all members, managers, and former members and managers of the limited liability company ...</p>
+
+<h2>Organizer</h2>
+<div class="row"><button type="button">Service Company Address</button> <button type="button">SOP Address</button></div>
+<div class="row"><label for="org-name">* Organizer Name</label> <input id="org-name" type="text"></div>
+<div class="row"><label for="org-addr1">Address</label> <input id="org-addr1" type="text"></div>
+<div class="row"><label for="org-addr2"></label> <input id="org-addr2" type="text"></div>
+<div class="row"><label for="org-city">City</label> <input id="org-city" type="text"></div>
+<div class="row"><label for="org-state">State</label> <select id="org-state"><option value="NY" selected>NY</option><option value="NJ">NJ</option><option value="FL">FL</option><option value="CT">CT</option></select></div>
+<div class="row"><label for="org-zip">Postal Code</label> <input id="org-zip" type="text"></div>
+
+<h2>Signature</h2>
+<p>I certify that I have read the above statements, I am authorized to sign these Articles of Organization, that the above statements are true and correct to the best of my knowledge and belief and that my signature typed below constitutes my signature.</p>
+<div class="row"><label for="sig">* Signature</label> <input id="sig" type="text"></div>
+
+<h2>Filer</h2>
+<div class="row"><button type="button">Service Company Address</button> <button type="button">SOP Address</button> <button type="button">Organizer Address</button></div>
+<div class="row"><label for="filer-name">* Filer Name</label> <input id="filer-name" type="text"></div>
+<div class="row"><label for="filer-addr1">* Address</label> <input id="filer-addr1" type="text"></div>
+<div class="row"><label for="filer-addr2">*</label> <input id="filer-addr2" type="text"></div>
+<div class="row"><label for="filer-city">* City</label> <input id="filer-city" type="text"></div>
+<div class="row"><label for="filer-state">* State</label> <select id="filer-state"><option value="NY" selected>NY</option><option value="NJ">NJ</option><option value="FL">FL</option><option value="CT">CT</option></select></div>
+<div class="row"><label for="filer-zip">* Postal Code</label> <input id="filer-zip" type="text"></div>
 <p><button type="button" onclick="history.back()">&lt; Go Back</button> <button type="button">Cancel</button> <button type="button">Save for Later</button> <button type="button" onclick="next()">Continue &gt;</button></p></body></html>

@@ -1,9 +1,18 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><title>Department of State On-Line Filing System (replica)</title></head><body><p>Replica of the NY Department of State On-Line Filing System for engine tests, laid out as docs/portal-maps/ny-dos-corporations.md (2026-11-24) describes it. Not affiliated with NY DOS.</p>
-<div>Department of State · Form a Corporation or Business ▸ Division of Corporations On-Line Filing System</div>
-<nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><script src="_chrome.js"></script><title>Department of State On-Line Filing System (replica)</title>
+<script>
+// Test knobs (replica only), read from this page's address into the tab's session:
+//   ?balance=<amount>  the draw-down balance Payment Information shows once an account is picked
+//                      (default ".00", shown as "$.00" as DOS writes it; "none" shows no balance)
+//   ?outcome=error     File Document comes back to Payment Information with an APEX error
+(function () {
+  var q = new URLSearchParams(location.search);
+  ["balance", "outcome"].forEach(function (k) { if (q.has(k)) sessionStorage.setItem("ny-" + k, q.get(k)); });
+})();
+</script></head><body><script>NYC.ecorp();</script>
 <h1>Welcome to the Department of State On-Line Filing System</h1>
+<div><strong>Filing Evidence</strong>: status and rejection questions, filing-evidence corrections and documents not orderable online go to the Division of Corporations' addresses listed on the live page.</div>
 <h2>On-Line Filings for Service Company Filers</h2>
-<ol><li><a href="selection.html">Domestic Business Corporation (For Profit) and Domestic Limited Liability Company</a></li><li><a href="dissolution-search.html">Articles of Dissolution: Domestic Limited Liability Company</a></li><li><a href="amendment-search.html">Certificate of Amendment (name change only)</a></li><li><a href="change-search.html">Certificate of Change: By Entity</a></li><li><a href="#">Retrieve a Saved Transaction</a></li></ol>
+<ol><li><a href="selection.html">Domestic Business Corporation (For Profit) and Domestic Limited Liability Company</a></li><li><a href="dissolution-search.html">Articles of Dissolution - Domestic Limited Liability Company</a></li><li><a href="amendment-search.html">Certificate of Amendment (name change only)</a></li><li><a href="change-search.html">Certificate of Change - By Entity</a></li><li><a href="#">Retrieve a Saved Transaction</a></li></ol>
 <h2>Requests for Copy of Document(s) or Certificate of Status</h2>
 <ul><li><a href="copy-search.html">Copy of Document</a></li><li><a href="#">Retrieve a previously processed copy request or certificate of status</a></li><li><a href="status-request.html">Certificates of Status</a></li></ul>
 <p style="color:red">Copies not available online go by email to the copy unit or the Customer Service Desk bin.</p>

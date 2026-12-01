@@ -2,13 +2,19 @@
 
 Status: MAPPED FROM THE USER'S SCREEN RECORDING (2026-11-24, five clips). The user drove the site signed in as the Keystone Filings service company; this map was written from the video frames. The site itself was never reachable from the cloud browser, and the user's Chrome kept being reset by its Techloq filter (see "Site reliability"). The recording shows each flow up to its final button (File Document or Submit); the map stops there. Real entity names, DOS IDs, people, addresses, emails, the user ID and the draw-down account number seen in the video are left out on purpose.
 
-Base: `https://filings.dos.ny.gov/ords/r/corpanc/` (Oracle APEX; URLs carry `?session=<APEX session id>`; don't hard-code it). Formation wizard starts at `/efiling/1`, which redirects to `/efiling/2?p2_filing_type=DBC|DLLC&...`.
+Updated 2026-12-01 from the recording of a real domestic LLC formed end to end (`docs/walks/ny-dos-2026-12-01.md`): a draw-down deposit by card through Converge, the LLC long form with its live labels, Preview, Payment Information, File Document and the Confirmation page, and the filing receipt e-mail. Where the Nov 24 notes and the recording differ, the recording wins and is marked "(Dec 1)".
+
+Base: `https://filings.dos.ny.gov/ords/r/corpanc/` (Oracle APEX; URLs carry `?session=<APEX session id>`; don't hard-code it). Two APEX applications share one sign-in and one session id (Dec 1):
+- `ecorp`: the service company's home `/ecorp/ecorphome` (the menu's Home links to `/ecorp/2`), the Drawdown Deposit page `/ecorp/210?clear=210`, and the deposit's return page `/ords/f?p=92201:211:<session>:::P211_SSL_...` (Replenishment Status).
+- `efiling`: the formation wizard. Home's first row opens `/efiling/1?request=<...>`; then `/efiling/2?p2_filing_type=DBC|DLLC&...` (name), `/efiling/4?clear=4` (long form), `/efiling/6?p6_tra_record_id=<id>` (Preview), `/efiling/9?p9_filing_type=DLLC&p9_tra_record_id=<id>&clear=9` (Payment Information), `/efiling/22?p22_tra_record_id=<id>&p22_ssl_result_message=APPROVAL&clear=22` (Confirmation). The `tra_record_id` is the same number on Preview, Payment and Confirmation.
+- A run starts on the ecorp home page: only its pages have "Replenish DD Account".
 
 Legend: `*` = required. FINAL = the button that files and charges. STOP = attestation box or typed signature (the engine must have the user's own approval for these).
 
 ## Common page chrome (signed in)
 - Header: "Department of State", breadcrumb "Form a Corporation or Business ▸ Division of Corporations On-Line Filing System".
-- Menu: Home ▾ · Replenish DD Account · Retrieve Images · Service Company Administration ▾. Top right: User ID: <id> · Change Password · Log Out.
+- ecorp pages (home, Drawdown Deposit, Replenishment Status): yellow menu bar Home ▾ (drop-down: Copy Request, Document Authentication) · Replenish DD Account · Retrieve Images · Service Company Administration ▾. Top right: User ID: <id> · Change Password · Log Out.
+- efiling pages (the formation wizard, Dec 1): the menu bar has **only Home ▾**; top right "Change Password · Logout" (no User ID). There is no Replenish DD Account link on these pages. Whether the APEX menu entries are links or `role="menuitem"` can't be told from a video; the engine accepts both.
 - Footer: Accessibility, Contact, Disclaimer, Language Access, Privacy Policy.
 - Errors show as a yellow toast "1 error has occurred" plus a red line under the field.
 - The browser's own autofill drop-downs appear on many fields in the video; they are Chrome, not the site.
@@ -18,9 +24,9 @@ Legend: `*` = required. FINAL = the button that files and charges. STOP = attest
 - Filing Evidence notice: status / rejection questions go to dosSCinquiries@dos.ny.gov; filing-evidence corrections and affidavits of loss to dosCorpFilingReceipt@dos.ny.gov; documents not orderable online to dos.sm.corp.NYSDeptofStateCopyUnit@dos.ny.gov.
 - "On-Line Filings for Service Company Filers":
   1. Domestic Business Corporation (For Profit) and Domestic Limited Liability Company (formation, Screens B to F)
-  2. Articles of Dissolution: Domestic Limited Liability Company (Screen G)
+  2. Articles of Dissolution - Domestic Limited Liability Company (Screen G; a dash on the live page, Dec 1)
   3. Certificate of Amendment (name change only) (Screen H)
-  4. Certificate of Change: By Entity (Screen I)
+  4. Certificate of Change - By Entity (Screen I)
   5. Retrieve a Saved Transaction
 - "Requests for Copy of Document(s) or Certificate of Status": Copy of Document (Screen J) · Retrieve a previously processed copy request or certificate of status (kept 3 business days) · Certificates of Status (Screen K). Red note: copies not available online go by email to the copy unit or the Customer Service Desk bin.
 - Authenticate.
@@ -58,39 +64,52 @@ Legend: `*` = required. FINAL = the button that files and charges. STOP = attest
 | Filer | buttons Service Company Address / SOP Address / Incorporator Address; *Filer Name, *Address, Address 2, *City, *State, *Postal Code |
 - Buttons: < Go Back · Cancel · Save for Later · Continue >. After a failed Continue the title gains "- Filing" and the same form shows the errors.
 
-## Screen D2: LLC main form ("Articles of Organization for a Domestic Limited Liability Company")
+## Screen D2: LLC main form ("Articles of Organization for a Domestic Limited Liability Company - Filing", `/efiling/4`)
+As recorded on Dec 1. Region titles carry "(optional)" where shown. Every optional clause is a row "Check if Applicable:" whose box reads **"Include following statement (not required by statute)"**; the clause's own fields stay greyed out (inactive) until it is ticked. Unfocused inputs are drawn grey in this theme, so grey alone does not mean disabled. A centre heading repeats "ARTICLES OF ORGANIZATION / OF / <name> / Under Section 203 …".
 | Section | Fields and options |
 |---|---|
-| Opening Statement (optional) | checkbox (don't tick if the organizer is a business entity): "THE UNDERSIGNED, being a natural person of at least eighteen (18) years of age …" |
-| LLC Name | *Name (read-only), English Translation |
-| Purposes (optional) | checkbox with the "any lawful act or activity" text |
-| County | *County select |
-| Service of Process | same as BCL; button "The LLC" fills "THE LLC"; same service-company picker and disclaimer; optional SOP email + confirm |
-| Registered Agent (optional) | checkbox, same fields as BCL |
-| Management Structure (optional) | checkbox; *Select One: One or more members / A class or classes of members / One or more managers / A class or classes of managers |
-| Effective Date (optional) | upon filing / on a date (calendar) |
-| Dissolution Date (optional) | perpetual existence / latest date to dissolve |
-| Liability Statement (optional) | indemnification text |
-| Organizer | buttons Service Company Address / SOP Address; *Organizer Name, *Address (two lines), *City, *State, *Postal Code |
+| Opening Statement (optional) | box "Include following statement (not required by statute - do not check if the organizer is a business entity)": "THE UNDERSIGNED, being a natural person of at least eighteen (18) years of age …" |
+| Limited Liability Company Name | "The name of the limited liability company is:" *Name: **empty and editable on load** (Dec 1; the Nov 24 notes said read-only), English Translation |
+| Purposes (optional) | clause box; the "any lawful act or activity" text |
+| County | *County select, "-- Select One --", every county in UPPER CASE |
+| Service of Process (Enter Service of Process Information or Select from list of Service of Process Companies) | *Select One: (•) "enter Service of Process information OR" (preselected) / ( ) "select a Service Company". Button "The LLC" fills "THE LLC". *Service of Process Name, *Address and a **second line with no label**, *City, *State (NY), *Postal Code. Clause box for the e-mail statement ("… process against the corporation has been served electronically …", "corporation" even on the LLC form): E-mail, Confirm E-mail. Service-company picker and disclaimer as BCL. |
+| Registered Agent (…) (optional) | clause box; *Select One enter / select a Registered Agent Company; *Registered Agent Name, *Address (two lines), *City, *State (NY), *Postal Code |
+| Management Structure (optional) | clause box; *Select One: One or more members (preselected) / A class or classes of members / One or more managers / A class or classes of managers |
+| Effective Date (optional) | clause box; *Select One: "upon filing of these Articles of Organization with the Department of State" (preselected) / "on" + an unlabelled date box with a calendar |
+| Dissolution Date (optional) | clause box; perpetual existence (preselected) / latest date to dissolve (date box) |
+| Liability Statement (optional) | clause box; the indemnification text |
+| Organizer | buttons Service Company Address / SOP Address (copies the SOP address, not the name); *Organizer Name; Address (two lines, the second unlabelled), City, State, Postal Code are **not** starred |
 | Signature | STOP. "I certify that I have read the above statements, I am authorized to sign these Articles of Organization, that the above statements are true and correct to the best of my knowledge and belief and that my signature typed below constitutes my signature." *Signature (typed) |
-| Filer | buttons Service Company Address / SOP Address / Organizer Address; *Filer Name, *Address (two lines), *City, *State, *Postal Code |
-- Buttons: < Go Back · Cancel · Save for Later · Continue >.
+| Filer | buttons Service Company Address (fills both address lines, city in upper case, state and ZIP, not the name) / SOP Address / Organizer Address; *Filer Name, *Address, a second line marked with a lone "*", *City, *State, *Postal Code |
+- Buttons: < Go Back · Cancel · Save for Later · Continue > (about 3 s to Preview on Dec 1).
 
-## Screen E: Review (both)
-- Rendered document preview: all statements, the typed signature, "<NAME>, ORGANIZER" (or incorporator) with address, and a "Filed by:" block.
-- Buttons: < Go Back · Print Preview · Continue >.
+## Screen E: Preview (both; title "… - Preview", `/efiling/6?p6_tra_record_id=<id>`)
+- Rendered document: "FIRST: The name of the limited liability company is: <NAME>", "SECOND: The county … is <COUNTY>.", "THIRD: The Secretary of State is designated as agent …" with the SOP name and address, the clauses ticked (FOURTH: effective date, FIFTH: indemnification on Dec 1), the certification, the typed signature, "<NAME>, ORGANIZER" (or incorporator) with address, and a "Filed by:" block.
+- Buttons: < Go Back · Print Preview · Continue > (a blank page for about 4 s, then Payment Information).
 
-## Screen F: Payment Information (both; title "… - Payment Information")
-- Optional Information: Customer Reference Number (text); FEIN of the entity being formed (text, ? help).
-- Additional Services checkboxes: Plain Copy ($5.00), Certified Copy ($10.00), Certificate of Existence ($25.00).
+## Screen F: Payment Information (both; title "… - Payment Information", `/efiling/9`)
+- Optional Information: Customer Reference Number (text); "Federal Employee Identification Number of Entity Being Formed (FEIN):" (text, ? help). The FEIN box is left empty: a formation's EIN is applied for after the state accepts it (decision 9, `docs/plan-review.md`).
+- Additional Services checkboxes: "Plain Copy ($ 5.00)", "Certified Copy ($ 10.00)", "Certificate of Existence ($ 25.00)" (a space after "$"); none ticked on load; the fee rows update in place.
+- Fee Information (Dec 1, LLC): every row always shown, "label : amount": Certificate Filing Fee : $200.00, Tax on Shares : $0.00, Plain Copy Fee : $5.00 (or $0.00), Certified Copy Fee : $0.00, Certificate of Existence Fee : $0.00, TOTAL FEE : $205.00.
 - Fee Information:
   - BCL: Certificate Filing Fee $125.00 + Tax on Shares (computed; $0.00 shown for 200 no-par shares) + extras. Seen total $165.00 with all three extras.
   - Correction (Nov 26, decision 16): the owner confirmed on the live checkout that New York charges the tax on shares under Tax Law s.180 (5 cents a no-par share, 1/20 of 1% of total par value, at least $10). The $0.00 above is not the amount charged; the fee table quotes s.180.
   - LLC: Certificate Filing Fee $200.00, Tax on Shares $0.00, Plain $5, Certified $10, Existence $25. Seen TOTAL FEE $240.00.
 - E-mail Address: "Please provide an e-mail address to send the filing receipts and related documents": Distribution E-mail Address (read-only, from the service-company profile), Cc E-mail Address.
-- Payment: *Select One: Credit Card / Drawdown Account. Drawdown select ("--Select One--" / "<company> - F##"), Account Balance shown. Note: card payments redirect to the processor and come back.
-- Payment Authorization: STOP. Checkbox "By checking this box I authorize that the total fee listed above will be charged to my credit card or drawdown account." Refund Policy: DOS does not refund fees.
+- Payment: *Select One: Credit Card / Drawdown Account, **Drawdown Account preselected** (Dec 1). Under it the account select **with no label of its own** ("--Select One --" / "<COMPANY> - F<nn>"). "Account Balance" is blank until an account is picked, then shows in its own cell (e.g. "$205.00"; DOS writes zero as "$.00"). "Payment Redirect": "Credit Card payments will be redirected to our credit card payment processor to process your payment. After processing the payment is complete you will be returned to this site."
+- E-mail Address: "Distribution E-mail Address :" is plain text from the service-company profile (not an input); Cc E-mail Address is a text box.
+- Payment Authorization: STOP. "Please check the box below to authorize payment:" Checkbox "By checking this box I authorize that the total fee listed above will be charged to my credit card or drawdown account." Refund Policy: DOS does not refund fees.
 - Buttons: < Go Back · **File Document (FINAL)**. No expedite choice on this page (expedite exists only in E-Submission, Screen L).
+- After File Document (Dec 1): the page greys out with a spinner and both buttons disabled for about 14 s (no pop-up, no card step), then the Confirmation page.
+
+## Screen F2: Confirmation (title "… - Confirmation", `/efiling/22?…&p22_ssl_result_message=APPROVAL…`)
+- Region "Confirmation page": "Your document has been submitted for filing." / "DOS ID : <7-digit DOS ID>" / "Entity Name : <the name as typed on the form>" / "File Number : <12 digits, the first six the date as YYMMDD>" / "A filing acknowledgement will be emailed to you at the email address you provided. If you have any questions or if you do not receive your filing acknowledgement, please contact the Department of State at Corporations@dos.ny.gov ."
+- Button "Return Home". No download and no receipt on the page.
+
+## Filing receipt e-mail (Dec 1)
+- About 40 s after the Confirmation page, to the Distribution E-mail Address (and the Cc address if one was given), from a dos.ny.gov no-reply sender. Subject `<DOS ID> <ENTITY NAME IN CAPITALS>`.
+- Body: "… The ARTICLES OF ORGANIZATION has been filed by the Department of State." Boxed fields DOS ID, Entity Name, County, Filing Date (MM/DD/YYYY), Statement Due (MM/DD/YYYY, the biennial statement, end of the month two years on). Notes on keeping the receipt, the biennial statement, the EIN and reporting it to NY Tax.
+- Attachments: "Filing Receipt.pdf" and, when ordered, "Plain Copy.pdf". The PDFs come only this way. This e-mail is the state's acceptance of the formation (decision 9).
 
 ## Screen G: Articles of Dissolution, Domestic LLC ("Certificate of Dissolution-Cancellation", Section 705 LLC Law)
 1. Search: "DOS ID AND Entity Name Search": *DOS ID, *Entity Name (both must match exactly). Buttons < Go Back · Reset · Search. Error: "The entries are not an exact match and cannot be found. Please search again."
@@ -154,9 +173,12 @@ Legend: `*` = required. FINAL = the button that files and charges. STOP = attest
 4. Payment: recap (Business Type, Filing Type, Entity Name, File Name, each fee, Total); *Drawdown Account, Balance; Payment Authorization STOP; < Go Back · Reset · **Submit (FINAL)**.
 
 ## Screen M: Replenish DD Account (fund the draw-down account)
-- Drawdown Deposit: Service Company (display), *Drawdown Accounts select ("Select One" / "<company> - F##"), Account Balance, *Deposit Amount; Payment Authorization.
+- Drawdown Deposit (ecorp `/ecorp/210?clear=210`, heading "Drawdown Deposit"): panel Service Company: "Company Name:" (display), "* Drawdown Accounts:" select ("Select One" / "<COMPANY> - F<nn>"), "Account Balance:" (blank until an account is picked, then e.g. "$.00"), "* Deposit Amount:" (greyed out until an account is picked; the person typed "205"). Panel Payment Authorization: "Please check the box below to authorize payment:" and a **required** box "By checking this box I authorize the amount listed above to be charged to my credit card."; Refund Policy. Panel Payment Redirect: "You will be redirected to our credit card payment processor …". Buttons < Go Back · Reset · Continue. An empty panel "Hidden Items" below.
 - Error without an account picked: toast "You need to login. Please select a drawdown account." and inline "Please select a drawdown account."
-- Continues to an Elavon hosted payment page: Order Section (amount in USD), Payment Card (Visa/MC/Amex/Discover), Card Number, Expiration Date (MMYY), CVV2, "do not close your browser" note, Submit Payment.
+- Continue (about 4 s): APEX posts the page, then Converge hosted payments (Elavon, `api.convergepay.com/hosted-payments/`), a single-page app in two steps:
+  1. `#!/payment-method`: "Cancel Payment", "Order Section" with "Amount <N.NN> USD", the note "After you submit your payment, do not close your browser. </br>Please wait to be redirected back to the on-line filing application." (the tag shows as text), **Checkout**.
+  2. `#!/payment-form`: "< Back to Order Section", Payment Card (Visa / Mastercard / Amex / Discover), Card Number *, Expiration Date(MMYY) * (shown as MM/YY), CVV2 *; **Submit Payment** stays disabled until all three are valid ("CVV2 is required" when it is cleared). No fee is added.
+- After Submit Payment (about 3 s): `#!/payment-response` (blank), DOS `/ords/ecorp/converge/redirect` ("Please do not close your browser until processing is complete and you are taken to the next page.", spinner), then **Replenishment Status** (`f?p=92201:211:…`): panel headed **"Deposit Sucessful"** (sic), "The deposit was successful. The new balance is listed below.", and the Service Company panel with the new Account Balance. Its address carries the processor's answer as `P211_SSL_RESULT_MESSAGE`, `P211_SSL_APPROVAL_CODE`, `P211_SSL_AMOUNT`, `P211_SSL_CARD_NUMBER`, `P211_SSL_TXN_ID` …: never record that address as is.
 - The engine replenishes this account itself before every filing, with the card saved for the account's state fees. See "Prepay step (before every NY DOS filing)" below.
 
 ## Prepay step (before every NY DOS filing)
@@ -167,8 +189,8 @@ Order of a run:
 2. Compute the filing's exact total (rules below) from the approved request. It must equal the total on the client's approval; if the two differ, stop before the deposit and send the filing back for re-approval.
 3. Menu **Replenish DD Account** (Screen M). Pick the account's draw-down account (the one named in the account's NY portal settings; with one listed, that one). Read the Account Balance before.
 4. Enter the exact total in *Deposit Amount. Tick Payment Authorization (STOP: covered only by the client's approval of this filing's fees).
-5. Continue to the Elavon page. Check the Order Section amount equals the total to the cent; otherwise stop. Enter the saved card for this account's NY state fees (from the payment vault at run time, never stored on the worker, never in logs, screenshots or page copies: mask the card fields in the recorder). Submit Payment (FINAL for the deposit).
-6. Back on DOS, confirm the deposit: Account Balance went up by exactly the total. Record the deposit (amount, balance before and after, time, Elavon confirmation if shown) on the filing as a submit intent of its own, so a crash after Submit Payment is never followed by a second deposit. A deposit with no confirmation goes to reconciliation, like a filing.
+5. Continue to Converge. Check the Order Section amount equals the total to the cent; otherwise stop. Checkout, then enter the saved card for this account's NY state fees (from the payment vault at run time, never stored on the worker, never in logs, screenshots or page copies: mask the card fields in the recorder). Submit Payment (FINAL for the deposit).
+6. Back on DOS (Replenishment Status), confirm the deposit: the text "deposit was successful" (the panel heading is misspelled "Sucessful", so don't match on it) and an Account Balance that went up by exactly the total. Record the deposit (amount, balance before and after, time, the approval code and transaction id from the return address, never its card number) on the filing as a submit intent of its own, so a crash after Submit Payment is never followed by a second deposit. A deposit with no confirmation goes to reconciliation, like a filing.
 7. Click **Home** (Screen A) and start the filing from the menu as mapped above.
 8. On the filing's Payment screen pick Drawdown Account, check the balance covers the Total Fee, and that the Total Fee equals the deposited amount. Then the usual Payment Authorization and FINAL button.
 
@@ -183,7 +205,8 @@ Cost rules (the deposit amount):
 Open for the user: whether an existing balance counts toward the deposit (the direction says add the exact amount every time, so the engine does that), and which payment vault holds the card.
 
 ## Engine notes
-- Service companies pay from the prefunded draw-down account. The account in the recording showed a $0 balance, so every Submit would fail until it is replenished; the prepay step above does that for every filing. Check the balance on the payment page before submitting.
+- Service companies pay from the prefunded draw-down account. The account in the Nov 24 recording showed a $0 balance; on Dec 1 the person deposited exactly the filing's total ($205.00 from "$.00") and Payment Information then showed a balance equal to the TOTAL FEE, as the prepay step intends. Check the balance on the payment page, after picking the account, before submitting.
+- EIN timing (decision 9, Dec 1): a formation is filed with the state first and its EIN applied for after the state accepts it, in every state. For NY, acceptance is the DOS filing receipt e-mail, recorded as the filing's outcome; the FEIN box on Payment Information stays empty. The deposit still comes first in a NY run.
 - Every filing ends with a Payment Authorization checkbox and, before that, a certify box plus typed signature (except copies, status and E-Submission, which have only the payment box). Both need the user's explicit yes per filing.
 - BCL: incorporator name must equal the typed signature.
 - Amendments, changes and dissolutions start with an exact DOS ID + entity name match; get both from the DOS entity search first.
@@ -196,4 +219,7 @@ Open for the user: whether an existing balance counts toward the deposit (the di
 
 ## Not mapped
 - Retrieve a Saved Transaction, Retrieve Images, Service Company Administration, Authenticate, and the E-Submission Dashboard were not opened in the recording.
+- Where Home leads from the efiling pages, and what their Home ▾ drop-down holds (Dec 1 shows only that Replenish DD Account is not among the top entries).
+- The business corporation's long form and payment page since Nov 24 (its name box was read-only then; the LLC's is empty now).
+- An error after File Document, and the Effective Date box's date format (no date was typed on Dec 1). Whether DOS enforces the "*" on the Filer's second address line.
 - Which screen of the dissolution flow holds the extra-copy checkboxes isn't clear in the video; only the fee lines show.

@@ -9,7 +9,7 @@ import type { ScreenIntents } from "../../resolver/types.js";
 import type { ScreenStep, SiteAdapter, StepContext } from "../types.js";
 import { NY_ESUBMISSION_SCREENS } from "../ny-formation/intents.js";
 import { copyCc } from "../copies.js";
-import { drawdownPaymentStep, recordPaymentScreen } from "../ny-dos/common.js";
+import { drawdownPaymentStep, NY_DOS_HOME_URL, recordPaymentScreen } from "../ny-dos/common.js";
 
 /**
  * NY DOS E-Submission (docs/portal-maps/ny-dos-corporations.md, Screen L): the engine fills the
@@ -168,8 +168,8 @@ export const nyESubmissionAdapter: SiteAdapter = {
   site: "NY",
   key: "ny-esubmission",
   complete: false,
-  // The signed-in home page's address was not readable in the recording; set NY_DOS_HOME_URL once seen.
-  entryUrl: () => process.env.NY_DOS_HOME_URL ?? "https://filings.dos.ny.gov/ords/r/corpanc/efiling",
+  // The signed-in home page (Screen A), in the ecorp application (recording of 2026-12-01).
+  entryUrl: () => process.env.NY_DOS_HOME_URL ?? NY_DOS_HOME_URL,
   profileKey: (ctx) => `ny:${ctx.tenant.tenantId}`,
   credentialKey: (ctx) => tenantVaultKey(ctx.tenant, ctx.tenant.nyGovCredentialKey),
   steps: [home, route, proposedName, entitySelection, filingInformation, payment],
