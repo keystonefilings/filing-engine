@@ -163,7 +163,13 @@ export const FormationDetails = z.object({
   duration: z.string().max(12).optional(),
   serviceOfProcess: z
     .object({
-      mode: z.enum(["manual", "service_company"]),
+      /**
+       * manual: the person (name and address) given; service_company: a service company DOS lists;
+       * entity: the new LLC itself under the name DOS's own button gives it ("THE LLC", or "THE
+       * CORPORATION" for a business corporation), at person.address or else the main business address
+       * (Dec 1 recording).
+       */
+      mode: z.enum(["manual", "service_company", "entity"]),
       person: Person.optional(),
       serviceCompany: z.string().optional(),
       noticeEmail: z.string().email().optional(),
@@ -199,6 +205,11 @@ export const FormationDetails = z.object({
   /** NY formation on the DOS On-Line Filing System: LLC Articles of Organization (default) or a
    *  business corporation's Certificate of Incorporation (BCL s.402). */
   nyEntityType: z.enum(["llc", "business_corporation"]).default("llc"),
+  /**
+   * NY LLC Articles: include the optional "Liability Statement" (the LLC defends and indemnifies its
+   * members and managers). Unset: the client company's checkboxDefaults.nyLiabilityStatement.
+   */
+  nyLiabilityStatement: z.boolean().optional(),
   /** NY business corporation: par value per share in USD ("Share Value: Par Value"); omit for shares
    *  without par value. The page computes the Tax On Shares from it (fees/table.ts nyTaxOnShares). */
   stockParValueUsd: z.number().positive().optional(),

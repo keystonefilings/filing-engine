@@ -91,6 +91,30 @@ test("New York: the answers become the engine's fields on submit", () => {
   assert.deepEqual(g.registeredAgent, { name: "Rivera CPA", address: firmNY });
 });
 
+test("New York: \"THE LLC\" for service of process, offered or made the rule by the firm (Dec 1)", () => {
+  const withTheLlc = (role: Record<string, unknown>) => ({ ...(partner as any), stateRoles: { ...(partner as any).stateRoles, NY: { ...(partner as any).stateRoles.NY, roles: { ...(partner as any).stateRoles.NY.roles, serviceOfProcess: role } } } }) as never;
+  // Offered: one more answer, worded for the client.
+  const offeredKind = withFirmDefaults(filingKind("ny-llc")!, withTheLlc({ offer: ["partner", "the_llc"] }), { forClient: true }).kind;
+  const sop = field(offeredKind, "formation.serviceOfProcess.mode");
+  assert.deepEqual(sop.options.map((o: any) => o.value), ["partner", "the_llc", "entity", "manual", "service_company"]);
+  assert.match(sop.options[1].label, /^"THE LLC": the new LLC itself, under the name New York's form gives it/);
+  // The rule for every filing: no question, and the engine gets mode "entity" named THE LLC at the LLC's address.
+  const { kind, resolve } = withFirmDefaults(filingKind("ny-llc")!, withTheLlc({ offer: ["the_llc"], fixed: "the_llc" }), { forClient: true });
+  assert.equal(field(kind, "formation.serviceOfProcess.mode"), undefined);
+  assert.match(note(kind, "Service of process:").text, /^Service of process: "THE LLC": the new LLC itself, under the name New York's form gives it, at its principal business address\. Rivera CPA set this for its filings\./);
+  const raw: Raw = { ...nyBase, "intake.portal.roles.organizer": "filing_company", "intake.portal.roles.registeredAgent": "none", ...addr("formation.mainBusinessAddress", "NY", "9 Harbor Rd") };
+  const { request, issues } = buildRequest(kind, raw, ctx);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(resolve(request, raw), []);
+  const f = request.formation as any;
+  assert.equal(f.serviceOfProcess.mode, "entity");
+  assert.equal(f.serviceOfProcess.person.name, "THE LLC");
+  assert.equal(f.serviceOfProcess.person.address.street1, "9 Harbor Rd");
+  // Without the LLC's address it asks for it.
+  const bare: Raw = { ...nyBase, "intake.portal.roles.organizer": "filing_company", "intake.portal.roles.registeredAgent": "none" };
+  assert.match(resolve(buildRequest(kind, bare, ctx).request, bare)[0]!.message, /principal business address/);
+});
+
 test("New York without settings: the state's own answers, nothing about the firm", () => {
   const plain = { name: "Plain CPA", partner: { companyType: "cpa" }, filerName: "CoFile", registeredAgentsByState: {} };
   const { kind } = withFirmDefaults(filingKind("ny-llc")!, plain as never, { forClient: true });

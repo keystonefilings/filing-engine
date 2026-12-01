@@ -110,7 +110,7 @@ export async function savePayments(slug: string, _prev: SetupState, fd: FormData
 }
 
 /** V22: saves the firm's registered agent per state (an empty name removes that state's agent). */
-const CANDIDATES = new Set<string>(["partner", "saved", "ours", "entity", "member", "client", "other", "service_company", "filing_company", "none"]);
+const CANDIDATES = new Set<string>(["partner", "saved", "ours", "entity", "the_llc", "member", "client", "other", "service_company", "filing_company", "none"]);
 
 /**
  * Nov 27: one state's role settings (lib/state-roles.ts). The firm's name and address in the state, who signs for

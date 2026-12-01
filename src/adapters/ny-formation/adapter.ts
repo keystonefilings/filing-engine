@@ -5,7 +5,7 @@ import type { ScreenStep, SiteAdapter, StepContext, SubmissionEvidence } from ".
 import { TEXT_LIKE, type FieldDescriptor, type ScreenIntents } from "../../resolver/types.js";
 import { tenantVaultKey } from "../../settings/accounts.js";
 import { NY_BCL_PAYMENT, NY_SCREENS } from "./intents.js";
-import { portalText, wantsPlainCopy } from "../../domain/portal-intake.js";
+import { portalFlag, portalText, wantsPlainCopy } from "../../domain/portal-intake.js";
 import { copyCc } from "../copies.js";
 import {
   balanceAfterPick, checkDrawdownCovers, clickLink, money, NY_DOS_HOME_URL, openReplenish, pageErrors, pickDrawdown, replenish,
@@ -143,12 +143,19 @@ async function fillAddress(ctx: StepContext, screen: ScreenIntents, prefix: stri
 async function fillServiceOfProcess(ctx: StepContext, screen: ScreenIntents) {
   const sop = formation(ctx).serviceOfProcess;
   if (!sop) throw new Error("NY requires service of process details");
-  if (sop.mode === "manual") {
+  if (sop.mode === "manual" || sop.mode === "entity") {
     await ctx.set("sopMode", "Enter"); // preselected on the live page
     const s = await whenShown(ctx, screen, ["sopName", "sopAddress1", "sopCity", "sopZip"], "choosing to enter the service of process");
-    const p = sop.person!;
-    await s.set("sopName", p.name);
-    await fillAddress(ctx, screen, "sop", p.address!, "service of process");
+    if (sop.mode === "entity") {
+      const address = sop.person?.address ?? formation(ctx).mainBusinessAddress;
+      if (!address) throw new Error("NY service of process to the LLC itself needs its address (formation.mainBusinessAddress)");
+      await nameTheEntity(ctx, screen);
+      await fillAddress(ctx, screen, "sop", address, "service of process");
+    } else {
+      const p = sop.person!;
+      await s.set("sopName", p.name);
+      await fillAddress(ctx, screen, "sop", p.address!, "service of process");
+    }
     if (sop.noticeEmail) {
       await tickClause(ctx, screen, "sopEmailClause", "the service of process e-mail statement");
       const e = await whenShown(ctx, screen, ["sopEmail", "sopEmailConfirm"], "ticking the service of process e-mail statement");
@@ -161,6 +168,22 @@ async function fillServiceOfProcess(ctx: StepContext, screen: ScreenIntents) {
     const s = await whenShown(ctx, screen, ["sopServiceCompany"], "choosing a service company");
     await s.set("sopServiceCompany", sop.serviceCompany);
   }
+}
+
+/**
+ * Service of process to the entity itself: "THE LLC" (or "THE CORPORATION"), as the form's own button
+ * fills it (Dec 1 recording). The button is pressed when it is there, the name typed when it is not,
+ * and either way read back before the run goes on.
+ */
+async function nameTheEntity(ctx: StepContext, screen: ScreenIntents) {
+  const name = isCorp(ctx) ? "THE CORPORATION" : "THE LLC";
+  const button = ctx.page.getByRole("button", { name: isCorp(ctx) ? /^the corporation$/i : /^the llc$/i });
+  if (await button.count()) await button.first().click();
+  const shown = async () => ((await ctx.resolve(screen)).field("sopName")?.value ?? "").trim().toUpperCase();
+  if ((await shown()) !== name) await (await ctx.resolve(screen)).set("sopName", name);
+  const after = await shown();
+  if (after !== name) throw new Error(`NY DOS ${screen.title}: the Service of Process Name reads "${after}", not "${name}"`);
+  await ctx.note(`service of process: ${name}, at its own address`);
 }
 
 /** Filer block, the same on both forms. */
@@ -231,7 +254,8 @@ const llcForm: ScreenStep = {
     const screen = NY_SCREENS.filing;
     const organizer = f.organizer ?? ctx.tenant.organizer;
     if (!organizer?.address) throw new Error("NY organizer name and address missing");
-    if (ctx.client.checkboxDefaults.nyOpeningStatement) await tickClause(ctx, screen, "openingStatement", "the opening statement");
+    // The firm's default, or the client's own answer on the intake form (it was asked but not used before).
+    if (ctx.client.checkboxDefaults.nyOpeningStatement || portalFlag(ctx.filing.request, "nyOpeningStatement")) await tickClause(ctx, screen, "openingStatement", "the opening statement");
     await fillFormName(ctx, screen, "llcName");
     if (f.name.englishTranslation) await ctx.set("englishTranslation", f.name.englishTranslation);
     const county = f.county ?? ctx.client.countyDefault;
@@ -244,6 +268,11 @@ const llcForm: ScreenStep = {
       await m.set("managementStructure", f.managementStructure === "manager_managed" ? "One or more managers" : "One or more members");
     }
     await fillEffectiveDate(ctx, screen);
+    // The Liability Statement (the LLC defends and indemnifies its members and managers): the filing's
+    // own answer, else the intake form's box (asked but not used before), else the client company's default.
+    if (f.nyLiabilityStatement ?? (portalFlag(ctx.filing.request, "nyLiabilityStatement") || ctx.client.checkboxDefaults.nyLiabilityStatement)) {
+      await tickClause(ctx, screen, "liabilityStatement", "the liability statement");
+    }
     await (await ctx.resolve(screen)).set("organizerName", organizer.name); // after the clauses above changed the page
     await fillAddress(ctx, screen, "organizer", organizer.address, "organizer");
     // STOP field: the typed signature is the organizer's name, under the client's approval of this filing.

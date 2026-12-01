@@ -48,7 +48,7 @@ Codes in brackets are the stored values.
 |---|---|---|---|
 | C1 | **NJ: who is the registered agent?** | the service company [`service_company`] · this firm [`firm`] · the new LLC itself, at its NJ address [`new_entity`] · one of the new LLC's members, at an NJ address [`entity_member`] · decide for each entity [`per_entity`] · take it from intake [`intake`] | NJ Registered Agent Information: name, email, NJ office address, attestation |
 | C2 | NJ agent email for notices | the agent's email · none | NJ "Registered Agent Email" (optional) |
-| C3 | **NY: where does the Secretary of State send legal papers?** | the service company [`service_company`] · this firm [`firm`] · the new LLC's own address [`entity_address`] · decide for each entity [`per_entity`] · take it from intake [`intake`] | NY service of process name and address (required) |
+| C3 | **NY: where does the Secretary of State send legal papers?** | the service company [`service_company`] · this firm [`firm`] · the new LLC's own address, under its legal name [`entity_address`] · "THE LLC" at its own address, as DOS's own button names it [`the_llc`] · decide for each entity [`per_entity`] · take it from intake [`intake`] | NY service of process name and address (required) |
 | C4 | NY Secretary of State notice email | the service company · this firm · the end client | NY notice email + confirm |
 | C5 | NY: also name a registered agent? (optional in NY) | no [`none`] · the service company · this firm · decide for each entity | NY Registered Agent section |
 
@@ -79,6 +79,7 @@ filing; the signer must be authorized to do that.
 | E6 | Effective date | upon filing · a date given per entity | NJ and NY effective date |
 | E7 | Designator | LLC · L.L.C. · LIMITED LIABILITY COMPANY · per entity | NJ designator; NY name ending |
 | E8 | If the name is taken | stop and ask [`stop`] · try the alternates in intake, in order [`alternates`] | name check |
+| E9 | NY: include the Liability Statement in LLC Articles (the LLC defends and indemnifies its members and managers)? | yes · no (default) [`checkboxDefaults.nyLiabilityStatement`]; a filing or the client's intake answer can still say otherwise | NY LLC long form, Liability Statement clause |
 
 ## F. EIN
 

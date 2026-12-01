@@ -70,6 +70,10 @@ export function validateFiling(req: FilingRequest): ValidationIssue[] {
       else if (f.serviceOfProcess.mode === "manual") {
         if (!f.serviceOfProcess.person?.address) err("formation.serviceOfProcess.person", "address required for manual service of process");
         if (!f.serviceOfProcess.noticeEmail) err("formation.serviceOfProcess.noticeEmail", "Secretary of State notice email required");
+      } else if (f.serviceOfProcess.mode === "entity") {
+        // "THE LLC" at its own address: the address given, else the main business address.
+        if (!f.serviceOfProcess.person?.address && !f.mainBusinessAddress) err("formation.serviceOfProcess.person", "service of process to the LLC itself needs its address (or the main business address)");
+        if (!f.serviceOfProcess.noticeEmail) err("formation.serviceOfProcess.noticeEmail", "Secretary of State notice email required");
       } else if (!f.serviceOfProcess.serviceCompany) {
         err("formation.serviceOfProcess.serviceCompany", "service company name required");
       }

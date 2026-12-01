@@ -12,7 +12,8 @@ import type { ClientCompanySettings, TenantSettings } from "./schema.js";
 export const FirmPolicies = z.object({
   approver: z.enum(["firm", "client", "per_entity"]).optional(), // B1
   njRegisteredAgent: z.enum(["service_company", "firm", "new_entity", "entity_member", "per_entity", "intake"]).default("per_entity"), // C1
-  nySopAddress: z.enum(["service_company", "firm", "entity_address", "per_entity", "intake"]).default("per_entity"), // C3
+  // the_llc: the new LLC itself named "THE LLC" (DOS's own button), at its principal address (Dec 1).
+  nySopAddress: z.enum(["service_company", "firm", "entity_address", "the_llc", "per_entity", "intake"]).default("per_entity"), // C3
   nyNoticeEmail: z.enum(["service_company", "firm", "client"]).default("firm"), // C4
   nyRegisteredAgent: z.enum(["none", "service_company", "firm", "per_entity"]).default("none"), // C5
   organizer: z.enum(["service_company", "firm", "client", "per_entity", "intake"]).default("per_entity"), // D1
@@ -158,7 +159,11 @@ export function applyPolicies(raw: unknown, tenant: TenantSettings, client: Clie
         entity_address: (f.mainBusinessAddress ?? intake.principalAddress) && f.name?.baseName
           ? { name: `${f.name.baseName} ${f.name.designator ?? p.designator}`.trim(), address: f.mainBusinessAddress ?? intake.principalAddress } : undefined,
       });
-      fill(f, "serviceOfProcess", "formation.serviceOfProcess", "C3", p.nySopAddress, sopPerson ? { mode: "manual", person: sopPerson, noticeEmail } : undefined, "the service of process address");
+      const entityPlace = f.mainBusinessAddress ?? intake.principalAddress;
+      const sopValue = p.nySopAddress === "the_llc"
+        ? (entityPlace ? { mode: "entity", person: { name: nyLlc ? "THE LLC" : "THE CORPORATION", address: entityPlace }, noticeEmail } : undefined)
+        : sopPerson ? { mode: "manual", person: sopPerson, noticeEmail } : undefined;
+      fill(f, "serviceOfProcess", "formation.serviceOfProcess", "C3", p.nySopAddress, sopValue, "the service of process address");
       if (f.serviceOfProcess && typeof f.serviceOfProcess === "object" && !f.serviceOfProcess.noticeEmail && noticeEmail) {
         f.serviceOfProcess.noticeEmail = noticeEmail; provenance["formation.serviceOfProcess.noticeEmail"] = p.nyNoticeEmail;
       }

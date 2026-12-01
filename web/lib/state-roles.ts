@@ -20,7 +20,7 @@ import { getPath, setPath, type Raw } from "./intake/build.ts";
  * actual name and address and nothing depends on what the client typed into a hidden field.
  */
 export type Candidate = RoleCandidate;
-export const CANDIDATE_ORDER: Candidate[] = ["partner", "saved", "ours", "entity", "member", "client", "other", "service_company", "filing_company", "none"];
+export const CANDIDATE_ORDER: Candidate[] = ["partner", "saved", "ours", "the_llc", "entity", "member", "client", "other", "service_company", "filing_company", "none"];
 
 export type RoleShape = "sop" | "person" | "group" | "agentChoice" | "text";
 
@@ -55,7 +55,8 @@ export interface RoleSpec {
 
 export const STATE_ROLES: RoleSpec[] = [
   { id: "serviceOfProcess", state: "NY", title: "Service of process", what: "Where New York's Secretary of State mails legal papers served on the business, for example if it is sued. It appears in New York's public records.",
-    shape: "sop", choicePath: "formation.serviceOfProcess.mode", base: "formation.serviceOfProcess", always: ["entity", "other", "service_company"], optional: ["partner"], decidable: [], typed: ["other"], values: { other: "manual" }, needs: "firm" },
+    // the_llc (Dec 1): the LLC itself named "THE LLC", as the Department of State's own button names it; a firm can offer it or make it the rule.
+    shape: "sop", choicePath: "formation.serviceOfProcess.mode", base: "formation.serviceOfProcess", always: ["entity", "other", "service_company"], optional: ["partner", "the_llc"], decidable: ["the_llc"], typed: ["other"], values: { other: "manual" }, needs: "firm" },
   { id: "registeredAgent", state: "NY", title: "Registered agent", what: "Optional in New York: the Secretary of State already accepts legal papers for the business. Named only if someone has agreed to be the agent.",
     shape: "person", choicePath: "intake.portal.roles.registeredAgent", base: "formation.registeredAgent", always: ["none", "other"], optional: ["partner"], decidable: [], typed: ["other"], needs: "firm", saved: true, defaultTo: "none" },
   { id: "organizer", state: "NY", title: "Organizer", what: "Signs the Articles of Organization that create the LLC. Being the organizer doesn't make someone an owner.",
@@ -104,6 +105,8 @@ export function candidateLabel(spec: RoleSpec, c: Candidate, company: Company, k
       return forClient ? `${firm}, the firm that sent you this form${place(cfg?.firm?.address)}` : `Your firm, ${cfg?.firm?.name || firm}${place(cfg?.firm?.address)}`;
     case "saved": return `Our saved agent: ${savedAgentFor(company, spec.state)?.name}`;
     case "ours": return existing ?? `${firm}'s registered agent service`;
+    case "the_llc":
+      return `"THE ${entity.toUpperCase()}": the new ${entity} itself, under the name New York's form gives it, at its principal business address (entered below)`;
     case "entity":
       return spec.shape === "agentChoice"
         ? `The new ${entity} itself, at its main business address above (it must be a New Jersey street address)`
@@ -183,7 +186,12 @@ export function applyStateRoles(kind: FilingKind, company: Company, forClient: b
       let inserted = false;
       for (const it of s.items) {
         if (spec.shape === "sop" || spec.shape === "agentChoice") {
-          if (it.kind === "field" && it.path === spec.choicePath) { items.push({ ...it, options: optionsFor(it), defaultValue: defaultFor(it) }); continue; }
+          if (it.kind === "field" && it.path === spec.choicePath) {
+            // A firm that made service of process its rule ("THE LLC") gets a note instead of the question.
+            if (fixed && spec.shape === "sop") { items.push(fixedNote()); continue; }
+            items.push({ ...it, options: optionsFor(it), defaultValue: defaultFor(it) });
+            continue;
+          }
           items.push(it); continue;
         }
         if (spec.shape === "person" && it.kind === "field" && it.path.startsWith(`${spec.base}.`)) {
@@ -232,6 +240,9 @@ export function applyStateRoles(kind: FilingKind, company: Company, forClient: b
           if (choice === "partner") setPath(request, spec.base, { mode: "manual", person: firmPerson(spec), noticeEmail: sop.noticeEmail });
           else if (choice === "entity") {
             if (need(!!mainAddress && !!entityName, spec.choicePath, `${spec.title}: enter the ${entityWord(kind)}'s principal business address below, or choose another answer`)) setPath(request, spec.base, { mode: "manual", person: { name: entityName, address: mainAddress }, noticeEmail: sop.noticeEmail });
+          } else if (choice === "the_llc") {
+            const name = `THE ${entityWord(kind).toUpperCase()}`;
+            if (need(!!mainAddress, spec.choicePath, `${spec.title}: enter the ${entityWord(kind)}'s principal business address below, or choose another answer`)) setPath(request, spec.base, { mode: "entity", person: { name, address: mainAddress }, noticeEmail: sop.noticeEmail });
           }
           break;
         }

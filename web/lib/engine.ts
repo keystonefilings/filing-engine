@@ -49,7 +49,7 @@ export interface PortalBrand { slug: string; publicPages?: boolean; displayName?
 
 export interface RoleAddress { street1: string; street2?: string; city: string; state: string; zip: string }
 export interface RolePerson { name: string; title?: string; email?: string; address?: RoleAddress }
-export type RoleCandidate = "partner" | "saved" | "ours" | "entity" | "member" | "client" | "other" | "service_company" | "filing_company" | "none";
+export type RoleCandidate = "partner" | "saved" | "ours" | "entity" | "the_llc" | "member" | "client" | "other" | "service_company" | "filing_company" | "none";
 export interface StateRoleSettings { firm?: RolePerson; signer?: RolePerson; roles?: Record<string, { offer?: RoleCandidate[]; fixed?: RoleCandidate } | undefined> }
 
 export interface ClientCompany {

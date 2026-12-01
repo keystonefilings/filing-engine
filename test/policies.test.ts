@@ -99,6 +99,12 @@ describe("organizer / incorporator question (D1, D2, D3)", () => {
     expect(f.managementStructure).toBe("member_managed");
     expect(f.county).toBe("Albany");
   });
+  it("NY: \"THE LLC\" at its own address for service of process, as DOS's own button names it (C3 the_llc, Dec 1)", () => {
+    const r = applyPolicies(ny, tenant, firm({ organizer: "service_company", nyFiler: "service_company", nySopAddress: "the_llc", mainAddress: "intake", nyManagement: "member_managed", county: "intake", nyNoticeEmail: "client" }));
+    expect(r.issues).toEqual([]);
+    expect((r.request as any).formation.serviceOfProcess).toEqual({ mode: "entity", person: { name: "THE LLC", address: intake.principalAddress }, noticeEmail: "sam@client.example" });
+    expect(r.provenance["formation.serviceOfProcess"]).toBe("the_llc");
+  });
   it("NY: the client as organizer", () => {
     const r = applyPolicies(ny, tenant, firm({ organizer: "client", nySopAddress: "firm", mainAddress: "intake", nyManagement: "intake", county: "intake" }, { serviceOfProcess: { name: "Acme CPA LLC", address: NY_ADDR } }));
     expect((r.request as any).formation.organizer.name).toBe("Sam Rivera");

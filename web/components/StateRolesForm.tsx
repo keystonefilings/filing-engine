@@ -16,6 +16,7 @@ export function settingsLabel(c: RoleCandidate, ctx: { state: string; stateName:
     case "saved": return "Your saved agent for this state (Setup, Registered agents)";
     case "ours": return `${ctx.platform}'s registered agent service${ctx.agentUsd ? ` ($${ctx.agentUsd} a year per business)` : ""}`;
     case "entity": return `The new business itself, at its main business address${ctx.state === "NJ" ? " (a New Jersey street address)" : ""}`;
+    case "the_llc": return "\"THE LLC\" (or \"THE CORPORATION\"): the new business itself, under the name the state's form gives it, at its main business address";
     case "member": return `One of its members or managers, at a ${ctx.stateName} street address`;
     case "client": return "The client (an owner or authorized person), who enters the details";
     case "other": return "Someone else the client names";
@@ -92,7 +93,7 @@ export function StateRolesForm({ action, state, stateName, firmName, v, roles, c
               <div className="ds2-decide" role="radiogroup" aria-label={`${r.title}: who decides`}>
                 <label className="check2"><input type="radio" name={`roles.${r.id}.fixed`} value="" defaultChecked={!fixed} /><span>Let the client choose on the form</span></label>
                 {r.decidable.map((c) => (
-                  <label key={c} className="check2"><input type="radio" name={`roles.${r.id}.fixed`} value={c} defaultChecked={fixed === c} /><span>Always {c === "partner" ? "your firm" : c === "client" ? "the client" : label(c).toLowerCase()}</span></label>
+                  <label key={c} className="check2"><input type="radio" name={`roles.${r.id}.fixed`} value={c} defaultChecked={fixed === c} /><span>Always {c === "partner" ? "your firm" : c === "client" ? "the client" : c === "the_llc" ? label(c) : label(c).toLowerCase()}</span></label>
                 ))}
               </div>
             ) : null}

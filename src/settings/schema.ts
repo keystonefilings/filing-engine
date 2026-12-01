@@ -165,7 +165,8 @@ export type TenantSettings = z.infer<typeof TenantSettings>;
  * company). In Scope 2 these are Keystone's customers using Keystone's front end.
  */
 /** Who a role on a filing can be: the partner firm, its saved agent, our agent service, the new entity itself, one of its members, the client, someone typed in, a service company, the filing company, or nobody. */
-export const RoleCandidate = z.enum(["partner", "saved", "ours", "entity", "member", "client", "other", "service_company", "filing_company", "none"]);
+/** the_llc: NY service of process to the new LLC itself, named "THE LLC" as DOS's own button names it (Dec 1). */
+export const RoleCandidate = z.enum(["partner", "saved", "ours", "entity", "the_llc", "member", "client", "other", "service_company", "filing_company", "none"]);
 export type RoleCandidate = z.infer<typeof RoleCandidate>;
 export const StateRoleSettings = z.object({
   firm: Person.optional(),
@@ -240,6 +241,8 @@ export const ClientCompanySettings = z.object({
       njCorpWatchAlerts: z.boolean().default(true),
       nyRegisteredAgent: z.boolean().default(false),
       nyOpeningStatement: z.boolean().default(false),
+      /** NY LLC Articles: tick the optional Liability Statement (indemnifies members and managers) unless a filing says otherwise. */
+      nyLiabilityStatement: z.boolean().default(false),
       njOtherProvisions: z.boolean().default(false),
     })
     .prefault({}),

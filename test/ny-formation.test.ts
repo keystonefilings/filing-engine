@@ -139,6 +139,7 @@ describe("NY DOS formation (dry run)", () => {
     expect(d).toMatch(/value="members"[^>]*checked/);
     expect(checked(d, "eff-on")).toBe(false); // upon filing: the clause stays off
     expect(checked(d, "open-on")).toBe(false);
+    expect(checked(d, "liab-on")).toBe(false); // the Liability Statement: off unless the filing or the firm asks
     expect(valueOf(d, "sig")).toBe("Dana Park");
     expect(run.steps.some((s) => /^DOS transaction record \d+ /.test(s.note ?? ""))).toBe(true);
 
@@ -157,6 +158,40 @@ describe("NY DOS formation (dry run)", () => {
     expect(checked(p, "auth")).toBe(false);
     expect(run.steps.some((s) => s.screenKey === "ny.payment" && s.note === "dry run: draw-down balance $0.00 (no deposit was made) against the total $230.00")).toBe(true);
     expect(run.steps.some((s) => s.screenKey === "ny.payment" && s.note === "fee check: ok")).toBe(true);
+  });
+
+  it("names the LLC itself \"THE LLC\" for service of process, at its own address, and includes the Liability Statement (Dec 1 settings)", async () => {
+    const raw = nyLlc();
+    const f = raw.formation as Record<string, unknown>;
+    raw.formation = {
+      ...f, mainBusinessAddress: { ...addr("40 Water St"), street2: "Suite 5" }, nyLiabilityStatement: true,
+      serviceOfProcess: { mode: "entity", noticeEmail: "notices@hudson.example" },
+    };
+    const run = await dryRun(raw);
+    const d = await domOf(run, "ny.filing");
+    expect(valueOf(d, "sop-name")).toBe("THE LLC"); // the form's own "The LLC" button
+    expect(valueOf(d, "sop-addr1")).toBe("40 Water St");
+    expect(valueOf(d, "sop-addr2")).toBe("Suite 5");
+    expect(valueOf(d, "sop-email1")).toBe("notices@hudson.example");
+    expect(checked(d, "liab-on")).toBe(true);
+    expect(run.steps.map((s) => s.note)).toContain("service of process: THE LLC, at its own address");
+  });
+
+  it("includes the Liability Statement by the firm's default, and leaves it out when the filing says no", async () => {
+    const client = (await store.getClientCompany("acme-cpa"))!;
+    await store.putClientCompany({ ...client, checkboxDefaults: { ...client.checkboxDefaults, nyLiabilityStatement: true } });
+    try {
+      expect(checked(await domOf(await dryRun(nyLlc()), "ny.filing"), "liab-on")).toBe(true);
+      const no = nyLlc();
+      no.formation = { ...(no.formation as object), nyLiabilityStatement: false };
+      expect(checked(await domOf(await dryRun(no), "ny.filing"), "liab-on")).toBe(false);
+    } finally {
+      await store.putClientCompany(client);
+    }
+    // The front end's NY LLC form asks it too ("Include the indemnification (liability) statement").
+    const portal = nyLlc();
+    portal.intake = { portal: { ...((portal.intake as { portal: object }).portal), nyLiabilityStatement: "on" } };
+    expect(checked(await domOf(await dryRun(portal), "ny.filing"), "liab-on")).toBe(true);
   });
 
   it("reaches the deposit page from a formation page, whose menu has only Home", async () => {

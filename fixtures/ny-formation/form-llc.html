@@ -51,7 +51,7 @@ window.addEventListener("DOMContentLoaded", function () { el("heading-name").tex
 <p>The Secretary of State is designated as agent of the limited liability company upon whom process against it may be served. The address within or without this state to which the Secretary of State shall mail a copy of any process against the limited liability company served upon him or her is:</p>
 <fieldset><legend>* Select One</legend><label><input type="radio" name="sopmode" value="enter" checked onchange="sopMode('enter')"> enter Service of Process information OR</label> <label><input type="radio" name="sopmode" value="select" onchange="sopMode('select')"> select a Service Company</label></fieldset>
 <div id="sop-enter">
-<div class="row"><button type="button" onclick="el('sop-name').value = 'THE LLC'">The LLC</button></div>
+<div class="row"><button type="button" onclick="el('sop-name').value = 'THE LLC'; el('sop-name').dispatchEvent(new Event('input', { bubbles: true }))">The LLC</button></div>
 <div class="row"><label for="sop-name">* Service of Process Name</label> <input id="sop-name" type="text"></div>
 <div class="row"><label for="sop-addr1">* Address</label> <input id="sop-addr1" type="text"></div>
 <div class="row"><label for="sop-addr2"></label> <input id="sop-addr2" type="text"></div>
