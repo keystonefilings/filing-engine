@@ -61,6 +61,12 @@ carry name changes and dissolutions). The state's examiner always has the last w
    Only one process syncs at a time (a Postgres advisory lock).
 4. Check: `npm run fl-names -- status`, and `npm run fl-names -- check "Some Name LLC"`.
 
+**Reading the zip**: the parts inside cordata.zip are Deflate64-compressed (method 9), which Node's zlib
+(and unzipper) cannot inflate; both first syncs died exactly there, with `Z_DATA_ERROR "too many length or
+distance symbols"`, after a clean 1.8 GB copy. 7-Zip reads Deflate64, so a zip on disk is unpacked with 7z
+(p7zip-full, in the image): each part streams out of `7z x -so` straight into the import, and nothing
+decompressed is written to disk.
+
 **The copy** (`src/fl-names/download.ts`, `sftp.ts`). The state's server drops the connection partway through
 the large file: both first production syncs lost it half a second after opening cordata.zip, while it was
 being read straight into the import. So files are copied to `FL_NAMES_DOWNLOAD_DIR` (default

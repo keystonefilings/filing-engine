@@ -173,6 +173,13 @@ export function stagedSftpSource(connect: FlSftpConnect, dir: string, opts: Down
       await downloadFile(connect, file, meta, local(file), opts);
       return createReadStream(local(file));
     },
+    // The copy's path, for a reader that needs a file on disk (the quarterly zip is unpacked with 7z).
+    async zipPath(file) {
+      const meta = listed.get(file);
+      if (!meta) throw new Error(`${file} wasn't listed first`);
+      await downloadFile(connect, file, meta, local(file), opts);
+      return local(file);
+    },
     async close() {},
     async clear() {
       for (const file of listed.keys()) {

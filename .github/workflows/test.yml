@@ -30,6 +30,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Install 7z (the quarterly zip's parts are Deflate64; the import unpacks with 7z)
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends p7zip-full
       - name: Install Chromium for the browser tests
         run: npx playwright install --with-deps chromium
       - run: npm run typecheck

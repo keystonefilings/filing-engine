@@ -3,11 +3,12 @@ import { mkdtempSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { execFileSync } from "node:child_process";
 import { FL_RECORD_LENGTH, flNameKey, parseCorRecord } from "../src/fl-names/records.js";
 import { cor, zip } from "./fl-data.js";
 import { MemoryFlNameIndex } from "../src/fl-names/index.js";
 import { checkFlName, flNameChecker } from "../src/fl-names/check.js";
-import { importCorFile, importQuarterlyZip, localSource, syncFlNames } from "../src/fl-names/sync.js";
+import { importCorFile, importQuarterlyZip, importQuarterlyZipPath, localSource, syncFlNames } from "../src/fl-names/sync.js";
 import { buildServer } from "../src/api/server.js";
 import { FsArtifactStore } from "../src/artifacts/store.js";
 import { seededStore, wire } from "./helpers.js";
@@ -75,6 +76,21 @@ describe("loading the index", () => {
     expect(c.parts).toEqual(["cordata0.txt", "cordata1.txt"]);
     expect(c.imported).toBe(3);
     expect(await index.count()).toBe(3);
+  });
+  it("reads the quarterly zip from disk through 7z, Deflate64 parts included (the state's compression)", async (ctx) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fl-deflate64-"));
+    writeFileSync(path.join(dir, "cordata7.txt"), `${cor("L00000000017", "SEVEN LLC")}\n`);
+    try {
+      execFileSync("7z", ["a", "-tzip", "-mm=Deflate64", path.join(dir, "cordata.zip"), path.join(dir, "cordata7.txt")], { stdio: "pipe" });
+    } catch (e) {
+      console.log(`7z could not build the Deflate64 fixture (${(e as Error).message}); skipping`);
+      return ctx.skip();
+    }
+    const index = new MemoryFlNameIndex();
+    const c = await importQuarterlyZipPath(index, path.join(dir, "cordata.zip"));
+    expect(c.parts).toEqual(["cordata7.txt"]);
+    expect(c.imported).toBe(1);
+    expect(await index.count()).toBe(1);
   });
 });
 
