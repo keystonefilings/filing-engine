@@ -1,0 +1,30 @@
+# Temp diagnostic: reads the local cordata.zip copy's zip structure on the worker and reports.
+# Read-only. Added while chasing the Z_DATA_ERROR at first import; delete after use.
+name: FL zip diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN_SAVED: ${{ secrets.FLY_API_TOKEN }}
+      APP: keystone-filing-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Zip structure on the worker
+        run: |
+          source .github/fly-token.sh
+          wid=$(flyctl machines list --app "$APP" --json | jq -r '[.[] | select(.config.metadata.fly_process_group == "worker")][0].id')
+          [ -n "$wid" ] || { echo "::error::no worker machine"; exit 1; }
+          flyctl machine start "$wid" --app "$APP" >/dev/null 2>&1 || true
+          flyctl ssh console --app "$APP" --machine "$wid" -C "sh -c 'cd /app && echo Y29uc3QgZnM9cmVxdWlyZSgnZnMnKSx6bGliPXJlcXVpcmUoJ3psaWInKTsKY29uc3QgZGlycz1bJy90bXAvZmwtbmFtZXMnLHByb2Nlc3MuZW52LkZMX05BTUVTX0RPV05MT0FEX0RJUl0uZmlsdGVyKEJvb2xlYW4pOwpsZXQgcD1udWxsOwpmb3IoY29uc3QgZCBvZiBkaXJzKXt0cnl7Y29uc3QgZj1kKycvY29yZGF0YS56aXAnO2NvbnN0IHM9ZnMuc3RhdFN5bmMoZik7aWYocy5pc0ZpbGUoKSl7cD1mO2NvbnNvbGUubG9nKCdmb3VuZCcsZiwnc2l6ZScscy5zaXplKTticmVhazt9fWNhdGNoKGUpe319CmlmKCFwKXtjb25zb2xlLmxvZygnTk8gY29yZGF0YS56aXAgaW4nLGRpcnMpO3Byb2Nlc3MuZXhpdCgwKTt9CmNvbnN0IHN0PWZzLnN0YXRTeW5jKHApOwpjb25zdCBmZD1mcy5vcGVuU3luYyhwLCdyJyk7CmNvbnN0IGhlYWQ9QnVmZmVyLmFsbG9jKDY0KTtmcy5yZWFkU3luYyhmZCxoZWFkLDAsNjQsMCk7CmNvbnNvbGUubG9nKCdtYWdpYycsaGVhZC50b1N0cmluZygnbGF0aW4xJywwLDQpLnJlcGxhY2UoL1x4MDAvZywnLicpLGhlYWQucmVhZFVJbnQzMkxFKDApLnRvU3RyaW5nKDE2KSk7CmNvbnN0IHJsPU1hdGgubWluKDY2MDAwLHN0LnNpemUpLHRhaWw9QnVmZmVyLmFsbG9jKHJsKTtmcy5yZWFkU3luYyhmZCx0YWlsLDAscmwsc3Quc2l6ZS1ybCk7CmxldCBlb2NkPS0xO2ZvcihsZXQgaT1ybC0yMjtpPj0wO2ktLSl7aWYodGFpbC5yZWFkVUludDMyTEUoaSk9PT0weDA2MDU0YjUwKXtlb2NkPWk7YnJlYWs7fX0KY29uc29sZS5sb2coJ2VvY2QnLGVvY2Q8MD8nTk9UIEZPVU5EJzooJ2F0ICcrKHN0LnNpemUtcmwrZW9jZCkrJyBlbnRyaWVzICcrdGFpbC5yZWFkVUludDE2TEUoZW9jZCsxMCkrJyBjZHNpemUgJyt0YWlsLnJlYWRVSW50MzJMRShlb2NkKzEyKSsnIGNkb2ZmICcrdGFpbC5yZWFkVUludDMyTEUoZW9jZCsxNikpKTsKaWYoZW9jZD49MCl7CiBjb25zb2xlLmxvZygnemlwNjQgbG9jYXRvcicsdGFpbC5yZWFkVUludDMyTEUoZW9jZC0yMCkudG9TdHJpbmcoMTYpKTsKIGNvbnN0IG49dGFpbC5yZWFkVUludDE2TEUoZW9jZCsxMCksY2RvZmY9dGFpbC5yZWFkVUludDMyTEUoZW9jZCsxNiksY2RzPXRhaWwucmVhZFVJbnQzMkxFKGVvY2QrMTIpOwogY29uc3QgY2Q9QnVmZmVyLmFsbG9jKGNkcyk7ZnMucmVhZFN5bmMoZmQsY2QsMCxjZHMsY2RvZmYpOwogbGV0IG89MCxzaG93bj0wOwogd2hpbGUobys0Njw9Y2QubGVuZ3RoJiZzaG93bjxuKXsKICBpZihjZC5yZWFkVUludDMyTEUobykhPT0weDAyMDE0YjUwKXtjb25zb2xlLmxvZygnYmFkIGNkIHNpZyBhdCcsbyk7YnJlYWs7fQogIGNvbnN0IG1ldGhvZD1jZC5yZWFkVUludDE2TEUobysxMCksY3NpemU9Y2QucmVhZFVJbnQzMkxFKG8rMjApLG5sZW49Y2QucmVhZFVJbnQxNkxFKG8rMjgpLGVsZW49Y2QucmVhZFVJbnQxNkxFKG8rMzApLGNsZW49Y2QucmVhZFVJbnQxNkxFKG8rMzIpLGxobz1jZC5yZWFkVUludDMyTEUobys0Mik7CiAgY29uc3QgbmFtZT1jZC50b1N0cmluZygnbGF0aW4xJyxvKzQ2LG8rNDYrbmxlbik7CiAgY29uc29sZS5sb2coJ2VudHJ5Wycrc2hvd24rJ10nLG5hbWUsJ21ldGhvZCcsbWV0aG9kLCdjc2l6ZScsY3NpemUsJ2xobycsbGhvKTsKICBpZihzaG93bj09PTApewogICAgY29uc3QgbGg9QnVmZmVyLmFsbG9jKDk2KTtmcy5yZWFkU3luYyhmZCxsaCwwLDk2LGxobyk7CiAgICBjb25zb2xlLmxvZygnIGxoIHNpZycsbGgucmVhZFVJbnQzMkxFKDApLnRvU3RyaW5nKDE2KSwnbWV0aG9kJyxsaC5yZWFkVUludDE2TEUoOCksJ2NzaXplJyxsaC5yZWFkVUludDMyTEUoMTgpLCd1c2l6ZScsbGgucmVhZFVJbnQzMkxFKDIyKSwnbmxlbicsbGgucmVhZFVJbnQxNkxFKDI2KSwnZWxlbicsbGgucmVhZFVJbnQxNkxFKDI4KSk7CiAgICBjb25zdCBkc3RhcnQ9bGhvKzMwK2xoLnJlYWRVSW50MTZMRSgyNikrbGgucmVhZFVJbnQxNkxFKDI4KTsKICAgIGNvbnNvbGUubG9nKCcgZGF0YSBzdGFydHMgYXQnLGRzdGFydCk7CiAgICBjb25zdCBkPUJ1ZmZlci5hbGxvYyg2NTUzNik7ZnMucmVhZFN5bmMoZmQsZCwwLDY1NTM2LGRzdGFydCk7CiAgICBjb25zb2xlLmxvZygnIGZpcnN0MTYnLGQudG9TdHJpbmcoJ2hleCcsMCwxNikpOwogICAgdHJ5e2NvbnN0IG91dD16bGliLmluZmxhdGVSYXdTeW5jKGQpO2NvbnNvbGUubG9nKCcgaW5mbGF0ZTY0ayBPSyBieXRlcycsb3V0Lmxlbmd0aCk7fWNhdGNoKGUpe2NvbnNvbGUubG9nKCcgaW5mbGF0ZTY0ayBGQUlMJyxlLmNvZGUsZS5tZXNzYWdlKTt9CiAgfQogIG8rPTQ2K25sZW4rZWxlbitjbGVuO3Nob3duKys7CiB9Cn0KZnMuY2xvc2VTeW5jKGZkKTsK | base64 -d | node'"
