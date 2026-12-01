@@ -164,8 +164,9 @@ export function validateFiling(req: FilingRequest): ValidationIssue[] {
   }
 
   if (req.ein && req.ein.mode !== "none") {
-    if (req.type === "formation" && req.state === "FL" && req.ein.mode === "in_run") {
-      err("ein.mode", "Florida filings are reviewed by a document examiner (not instant); apply for the EIN after the state accepts the filing (mode after_acceptance)");
+    if (req.type === "formation" && req.ein.mode === "in_run") {
+      // Decided Dec 1: the state first, the EIN after (Florida since Nov 26). The service files it that way.
+      warn("ein.mode", "a formation's EIN is applied for after the state accepts the formation; \"in_run\" is taken as after_acceptance");
     }
     const rp = req.ein.responsibleParty;
     if (!rp) err("ein.responsibleParty", "responsible party is required for an EIN application");

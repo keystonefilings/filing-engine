@@ -635,3 +635,19 @@ counts as submitted only on the receipt naming the filing's tracking number. A d
 card form. New: fee display "total" (one payable amount), billing details on saved cards, the
 checkout replica in fixtures/fl-formation. Prepaid Sunbiz account payments, the profit corporation
 and the LP stay dry-run only.
+
+## S. Dec 1 recordings: the IRS through EIN Assignment, and decision 9
+
+A real multi-member New York LLC was formed and given its EIN on Dec 1, on screen recordings
+(`docs/walks/irs-ein-2026-12-01.md`, `docs/walks/ny-dos-2026-12-01.md`). The IRS adapter is mapped
+through EIN Assignment and the CP 575 download, and knows the IRS's outage page
+(`/applyein/serviceUnavailable`), which ended "Submit EIN Request" twice that day.
+
+9. EIN timing (amends decision 1): the state first, the EIN after, in every state. A formation's
+   EIN is applied for once the state accepts the formation, as its own `ein_only` filing under the
+   formation's approval (Florida has worked this way since Nov 26). A request or client setting of
+   `in_run` is taken as `after_acceptance`. Why: in-run, the IRS sub-run came before the state form,
+   so an IRS outage stopped the state filing and left the NY drawdown deposit made for it unused;
+   on Dec 1 the person filed with the state and got the EIN afterwards, and the IRS asks for the
+   entity to be formed first. For NY, acceptance is the DOS receipt email, recorded as the filing's
+   outcome; the state's FEIN box is left empty.

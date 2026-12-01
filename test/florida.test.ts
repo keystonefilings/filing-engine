@@ -40,7 +40,7 @@ describe("Florida domain", () => {
     expect(paths).toContain("formation.registeredAgent.address.state");
     expect(paths).toContain("formation.authorizedPersons");
   });
-  it("refuses an in-run EIN for Florida (examiner review, not instant)", () => {
+  it("takes an in-run EIN for Florida as after acceptance (examiner review, not instant; every state since Dec 1)", () => {
     const req = FilingRequest.parse(flFiling({ ein: { mode: "in_run", applicantRole: "owner", formationState: "FL", businessActivity: { category: "Other" }, responsibleParty: { name: "Dana Fields", ssn: "123-45-6789", title: "Member", address: FL_ADDR, phone: "3055550100" } } as never }));
     expect(validateFiling(req).map((i) => i.path)).toContain("ein.mode");
   });

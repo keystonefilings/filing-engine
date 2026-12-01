@@ -182,7 +182,10 @@ export const ClientCompanySettings = z.object({
   copyEmail: z.string().email().optional(),
   /** Default filing state for this client ("state selector", requirement 7). */
   defaultState: z.enum(["NY", "NJ", "MO", "FL"]).optional(),
-  /** Decision 1: per-client-company EIN timing. */
+  /**
+   * Decision 1: per-client-company EIN timing. For a formation, "in_run" is taken as
+   * "after_acceptance" since Dec 1 (the state first, the EIN after); "none" leaves the EIN out.
+   */
   einMode: EinMode.default("in_run"),
   /** Decision 2: who may approve through the link; default is the named signer/organizer. */
   approvers: z.array(ApprovalRecipient).default([]),

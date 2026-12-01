@@ -28,7 +28,7 @@ import type { ClientCompanySettings, TenantSettings } from "../settings/schema.j
 import type { ArtifactStore } from "../artifacts/store.js";
 import { documentIssues } from "../documents/supporting.js";
 import type { CapturedReview } from "./run.js";
-import type { SiteAdapter } from "../adapters/types.js";
+import { isIssuedEin, type SiteAdapter } from "../adapters/types.js";
 import { createHash } from "node:crypto";
 import { cardRefsForFiling } from "../payments/card-vault.js";
 import { CODE_MIN_LEFT_MS, cardOwnerFor, sameOwner, type CardCodes, type CardOwner } from "../payments/card-codes.js";
@@ -163,7 +163,7 @@ export class FilingService {
     }
     const req = parsed.data;
     if (req.ein && !req.ein.mode) req.ein.mode = client.einMode; // decision 1
-    einAfterFloridaAcceptance(req);
+    einAfterStateAcceptance(req);
     // V33: practice filings are always free; a live one needs the subscription (SubscriptionRequired).
     if (!(req.dryRun ?? this.d.dryRunDefault)) await this.d.billing?.assertCanFileLive(tenant, client);
 
@@ -326,7 +326,7 @@ export class FilingService {
     }
     const req = parsed.data;
     if (req.ein && !req.ein.mode) req.ein.mode = client.einMode;
-    einAfterFloridaAcceptance(req);
+    einAfterStateAcceptance(req);
     const issues = [...applied.issues, ...validateFiling(req), ...await documentIssues(this.d.artifacts, req)];
     const updated = await this.d.store.updateFiling(filing.id, { request: req, payloadHash: this.d.approvals.payloadHash(req), appliedPolicies: applied.provenance });
     if (hasErrors(issues)) {
@@ -345,13 +345,16 @@ export class FilingService {
   }
 
   /**
-   * A formation whose EIN waits for the state's acceptance (always in Florida): once accepted, the
-   * EIN application starts as its own filing, with the EIN details the client approved with the
-   * formation. The client isn't asked again; the approval is carried from the formation's.
+   * A formation's EIN waits for the state's acceptance (every state since Dec 1: the state first,
+   * the EIN after): once accepted, the EIN application starts as its own filing, with the EIN
+   * details the client approved with the formation. The client isn't asked again; the approval is
+   * carried from the formation's. A formation stored as "in_run" before that decision is treated
+   * the same; one that already has an EIN never applies for another.
    */
   async startEinAfterAcceptance(parent: FilingRecord): Promise<FilingRecord | null> {
     const req = parent.request;
-    if (req.type !== "formation" || !req.ein || req.ein.mode !== "after_acceptance") return null;
+    if (req.type !== "formation" || !req.ein || req.ein.mode === "none") return null;
+    if (isIssuedEin(parent.ein)) return null; // one EIN per entity
     if (parent.status !== "accepted" && parent.status !== "completed") return null; // only once the state has accepted it
     const idempotencyKey = `${req.idempotencyKey.slice(0, 100)}:ein-after-acceptance`;
     if (await this.d.store.findFilingByIdempotency(parent.tenantId, idempotencyKey)) return null;
@@ -873,11 +876,14 @@ export class OutcomeError extends Error {
 }
 
 /**
- * A formation's EIN: the LLC is formed in the filing's own state, and in Florida the EIN is
- * applied for only once the state accepts the formation (Yakov, Nov 26), unlike NY and NJ.
+ * A formation's EIN: the LLC is formed in the filing's own state, and the EIN is applied for only
+ * once the state accepts the formation. Florida since Nov 26 (a document examiner reviews it);
+ * every state since Dec 1, when an IRS outage at Submit showed the cost of the other order: the
+ * state filing waited on the IRS, and the drawdown deposit made for it sat unused. The IRS also
+ * asks for the entity to be formed first. A request for an EIN "in the same run" is taken this way.
  */
-function einAfterFloridaAcceptance(req: FilingRequestT): void {
+function einAfterStateAcceptance(req: FilingRequestT): void {
   if (req.type !== "formation" || !req.ein) return;
   if (!req.ein.formationState) req.ein.formationState = req.state;
-  if (req.state === "FL" && req.ein.mode === "in_run") req.ein.mode = "after_acceptance";
+  if (req.ein.mode === "in_run") req.ein.mode = "after_acceptance";
 }

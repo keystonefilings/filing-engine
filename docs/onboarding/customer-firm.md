@@ -84,7 +84,7 @@ filing; the signer must be authorized to do that.
 
 | # | Question | Options |
 |---|---|---|
-| F1 | Get the EIN for new entities? | in the same run, after the name check passes [`in_run`] · after the state accepts the filing [`after_acceptance`] · no, we handle it [`none`] |
+| F1 | Get the EIN for new entities? | yes, once the state accepts the filing [`after_acceptance`; `in_run` is taken the same way since Dec 1] · no, we handle it [`none`] |
 | F2 | Responsible party (needs SSN or ITIN) | from intake · per entity |
 | F3 | Third-party authorization (signed Form SS-4 designee) | the service company collects it by e-signature · this firm uploads it |
 | F4 | Accounting year closing month | 1 to 12 (default 12) |
