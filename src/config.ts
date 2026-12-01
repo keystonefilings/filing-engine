@@ -1,4 +1,5 @@
 import path from "node:path";
+import os from "node:os";
 import { parseSiteProxies, parseSteelProfiles } from "./browser/egress.js";
 import { signingSecretFrom } from "./api/keys.js";
 
@@ -97,6 +98,11 @@ export const config = {
     activeOnly: env("FL_NAMES_ACTIVE_ONLY", "false") === "true",
     /** How often the worker looks for new files. */
     everyMs: envInt("FL_NAMES_SYNC_EVERY_MS", 6 * 3_600_000),
+    /**
+     * Where the state's files are copied before they're imported (the quarterly zip is about 1.8 GB): on the
+     * machine's own disk by default. A copy cut short is resumed from here on the next sync.
+     */
+    downloadDir: env("FL_NAMES_DOWNLOAD_DIR", path.join(os.tmpdir(), "fl-names")),
   },
   /** Where people reach us (decided Nov 26): named in our own account emails and staff notices. */
   supportEmail: env("SUPPORT_EMAIL", "hello@cofile.app"),

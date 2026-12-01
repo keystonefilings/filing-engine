@@ -6,6 +6,8 @@ import type { Readable } from "node:stream";
 import unzipper from "unzipper";
 import type { FlNameIndex } from "./index.js";
 import { parseCorRecord, type FlEntity } from "./records.js";
+import { stagedSftpSource, type DownloadOptions } from "./download.js";
+import { flSftpConnector, type FlSftpConnect } from "./sftp.js";
 
 /**
  * Keeps the Florida name index (index.ts) current from the state's bulk data. Florida publishes it for public
@@ -45,7 +47,11 @@ export async function importCorFile(index: FlNameIndex, input: Readable, opts: I
     if (drop.length) { await index.remove(drop); counts.removed += drop.length; drop = []; }
   };
   input.setEncoding("latin1"); // ASCII, with the odd stray byte
-  for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+  // readline doesn't listen for the input's errors; unhandled, one would end the whole process (the worker).
+  let failed: Error | null = null;
+  const lines = createInterface({ input, crlfDelay: Infinity });
+  input.on("error", (e) => { failed ??= e; lines.close(); });
+  for await (const line of lines) {
     if (!line.trim()) continue;
     counts.lines++;
     const r = parseCorRecord(line);
@@ -54,6 +60,7 @@ export async function importCorFile(index: FlNameIndex, input: Readable, opts: I
     else batch.push(r);
     if (batch.length >= size || drop.length >= size) await flush();
   }
+  if (failed) throw failed;
   await flush();
   return counts;
 }
@@ -61,7 +68,10 @@ export async function importCorFile(index: FlNameIndex, input: Readable, opts: I
 /** The quarterly cordata.zip, read as it streams: each cordataN.txt inside goes into the index. */
 export async function importQuarterlyZip(index: FlNameIndex, zip: Readable, opts: ImportOptions = {}): Promise<ImportCounts & { parts: string[] }> {
   const total = { lines: 0, imported: 0, skipped: 0, removed: 0, parts: [] as string[] };
-  const entries = zip.pipe(unzipper.Parse({ forceStream: true }));
+  const parser = unzipper.Parse({ forceStream: true });
+  // pipe() doesn't pass the source's errors on; unhandled, a read error would end the whole process (the worker).
+  zip.on("error", (e) => parser.destroy(e));
+  const entries = zip.pipe(parser);
   for await (const e of entries as AsyncIterable<unzipper.Entry>) {
     const name = path.basename(e.path);
     if (e.type !== "File" || !/\.txt$/i.test(name)) { e.autodrain(); continue; }
@@ -122,32 +132,23 @@ export async function syncFlNames(index: FlNameIndex, source: FlDataSource, opts
   return report;
 }
 
-/** One sync from the state's SFTP server with the deployment's settings (config.flNames). */
-export async function syncFromState(index: FlNameIndex, cfg: { host: string; username: string; password: string | null; activeOnly: boolean }, log?: (msg: string) => void): Promise<SyncReport> {
+/**
+ * One sync from the state's SFTP server with the deployment's settings (config.flNames). Files are copied to
+ * `downloadDir` first, in chunks that survive the server dropping the connection (download.ts), then imported
+ * from the copy; the copies are removed after a sync that went through, and kept (to resume) after one that didn't.
+ */
+export async function syncFromState(
+  index: FlNameIndex,
+  cfg: { host: string; username: string; password: string | null; activeOnly: boolean; downloadDir: string },
+  log?: (msg: string) => void,
+  download: DownloadOptions & { connect?: FlSftpConnect; port?: number } = {},
+): Promise<SyncReport> {
   if (!cfg.password) throw new Error("FL_DATA_SFTP_PASSWORD is not set (the public password on dos.fl.gov's Daily Data page)");
-  const source = await sftpSource({ host: cfg.host, username: cfg.username, password: cfg.password });
-  try {
-    return await syncFlNames(index, source, { activeOnly: cfg.activeOnly, log });
-  } finally {
-    await source.close();
-  }
-}
-
-/** The state's SFTP server (ssh2-sftp-client). Paths are relative to the folder the account signs in to. */
-export async function sftpSource(opts: { host: string; port?: number; username: string; password: string; root?: string }): Promise<FlDataSource> {
-  const { default: SftpClient } = await import("ssh2-sftp-client");
-  const sftp = new SftpClient("fl-names");
-  await sftp.connect({ host: opts.host, port: opts.port ?? 22, username: opts.username, password: opts.password, readyTimeout: 30_000 });
-  const root = opts.root ?? (await sftp.cwd());
-  const at = (p: string) => path.posix.join(root, p);
-  return {
-    async list(dir) {
-      const items = await sftp.list(at(dir)).catch(() => []);
-      return items.filter((i) => i.type === "-").map((i) => ({ name: i.name, size: i.size, modifiedAt: new Date(i.modifyTime).toISOString() }));
-    },
-    async open(file) { return sftp.createReadStream(at(file)) as unknown as Readable; },
-    async close() { await sftp.end().catch(() => undefined); },
-  };
+  const connect = download.connect ?? flSftpConnector({ host: cfg.host, port: download.port, username: cfg.username, password: cfg.password });
+  const source = stagedSftpSource(connect, cfg.downloadDir, { log, ...download });
+  const report = await syncFlNames(index, source, { activeOnly: cfg.activeOnly, log });
+  if (report.ran) await source.clear();
+  return report;
 }
 
 /** A local copy of the state's folders (doc/quarterly/cor, doc/cor), e.g. files downloaded by hand. */

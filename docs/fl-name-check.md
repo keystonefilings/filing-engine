@@ -52,14 +52,32 @@ carry name changes and dissolutions). The state's examiner always has the last w
 ## Setting it up
 1. Set on the worker (and anywhere `npm run fl-names` runs): `DATABASE_URL`, `FL_DATA_SFTP_PASSWORD`
    (the published public password), and optionally `FL_DATA_SFTP_HOST`, `FL_DATA_SFTP_USER`.
-2. First load: `npm run fl-names -- sync`. It downloads cordata.zip and streams it into the
-   `fl_entity_names` table, then applies the daily files since. About 47,000 rows a second into a local
-   Postgres; expect several million rows (all of Florida's entities, active and inactive). With
+2. First load: `npm run fl-names -- sync`. It copies cordata.zip (about 1.8 GB) to disk, imports the copy
+   into the `fl_entity_names` table, then does the same for the daily files since. About 47,000 rows a second
+   into a local Postgres; expect several million rows (all of Florida's entities, active and inactive). With
    `FL_NAMES_ACTIVE_ONLY=true` only active ones are kept (a smaller table, no inactive warnings).
 3. Keep it current: `FL_NAMES_SYNC=true` on the worker. It looks for new files two minutes after start
    and then every `FL_NAMES_SYNC_EVERY_MS` (6 hours), loading a new quarterly file when one appears.
    Only one process syncs at a time (a Postgres advisory lock).
 4. Check: `npm run fl-names -- status`, and `npm run fl-names -- check "Some Name LLC"`.
+
+**The copy** (`src/fl-names/download.ts`, `sftp.ts`). The state's server drops the connection partway through
+the large file: both first production syncs lost it half a second after opening cordata.zip, while it was
+being read straight into the import. So files are copied to `FL_NAMES_DOWNLOAD_DIR` (default
+`<tmp>/fl-names`, on the machine's own disk) before anything is imported:
+- 8 MB at a time, in 30 KiB reads with 8 in flight. When the connection drops, the bytes already received are
+  kept, a new connection is made and the copy goes on from there; the log says where (`connection lost at
+  412 MB of 1793 MB ...; reconnecting`). Progress is logged every 100 MB.
+- A read that gets nothing for 60 seconds is abandoned and retried. After 8 tries in a row that bring no new
+  bytes (backing off from 1 to 30 seconds), the sync fails with the reason.
+- The partial copy is kept as `cordata.zip.part`, next to a note of the state's file it belongs to (size and
+  date). The next sync, by hand or the worker's, resumes it. If the state has published a newer file since,
+  it starts over.
+- Before copying, it checks there's room for the file plus 256 MB. If not, it says so: point
+  `FL_NAMES_DOWNLOAD_DIR` at a bigger disk (a Fly volume, for example).
+- After a sync that went through, the copies are deleted; after one that failed, they're kept to resume.
+- Each folder listing uses its own connection and is retried, so a dropped connection isn't mistaken for an
+  empty folder.
 
 Without outbound port 22, download the files another way and load a local copy laid out like the
 state's folders: `npm run fl-names -- import <dir>` (`<dir>/doc/quarterly/cor/cordata.zip`,
@@ -90,7 +108,9 @@ state's folders: `npm run fl-names -- import <dir>` (`<dir>/doc/quarterly/cor/co
 
 ## Tested
 `test/fl-names.test.ts` (records, the statute's examples, imports including a quarterly zip, the sync's
-rules, the check, the suggestions and the API), `web/lib/name-check-view.test.ts` (what the form shows), `test/fl-names-postgres.test.ts` (the table in a real Postgres), and the
+rules, the check, the suggestions and the API), `test/fl-names-download.test.ts` (the copy and a sync, against
+a real SFTP server on 127.0.0.1 that drops the connection every so many bytes, answers short, goes quiet, or
+drops on open or on listing: `test/sftp-server.ts`), `web/lib/name-check-view.test.ts` (what the form shows), `test/fl-names-postgres.test.ts` (the table in a real Postgres), and the
 replica runs in `test/florida-checkout.test.ts` (a taken name stops on the first screen). The parser was
 also run on a real daily file (20261124c.txt, 2,362 rows, every row 1,440 characters and parsed), which
 is not kept in the repository since its officer fields name people.
