@@ -10,6 +10,7 @@
 
 FROM node:24-bookworm-slim AS steel
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends p7zip-full && rm -rf /var/lib/apt/lists/*
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
@@ -19,6 +20,7 @@ CMD ["node", "--import", "tsx", "src/worker.ts"]
 
 FROM mcr.microsoft.com/playwright:v1.63.0-noble AS full
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends p7zip-full && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
