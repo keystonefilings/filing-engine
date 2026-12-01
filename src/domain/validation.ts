@@ -182,6 +182,18 @@ export function validateFiling(req: FilingRequest): ValidationIssue[] {
     if (!req.ein.regulated) warn("ein.regulated", "the four regulated-activity answers are required on the live form; supply them from intake");
     if (!req.ein.employees) warn("ein.employees", "the W-2 employees question is required on the live form; supply it from intake");
     if (!req.ein.county && !req.formation?.county) warn("ein.county", "the EIN interview asks for the physical county; supply it from intake");
+    // Additional Details (Dec 1 recording): "The trade name may not contain an ending such as 'LLC', 'LC', 'PLLC', 'PA', 'Corp', or 'Inc'."
+    const trade = req.ein.tradeName?.replace(/[^A-Za-z0-9&\- ]/g, "").trim();
+    if (trade && /\b(LLC|LC|PLLC|PA|CORP|INC)$/i.test(trade)) {
+      err("ein.tradeName", "the IRS does not take a trade name ending in LLC, LC, PLLC, PA, Corp or Inc; leave it out when it is the legal name");
+    }
+    // Review & Submit: "December (The closing month of the accounting year is defaulted to December due to your organization type.
+    // To change your closing month of accounting year, complete Form 1128)".
+    if (req.ein.closingMonth !== undefined && req.ein.closingMonth !== 12) warn("ein.closingMonth", "the online EIN application sets December as an LLC's closing month; another month needs Form 1128 after the EIN is issued");
+    const act = req.ein.businessActivity;
+    if (act?.category && !act.answers?.length && !act.detail) {
+      warn("ein.businessActivity.answers", "the IRS asks follow-up questions after the activity category (Construction: a single trade? then what it builds); without the answers the run stops at the first one, before anything is sent");
+    }
     if (req.ein.physicalState === undefined && req.formation?.mainBusinessAddress) {
       // physical state can derive from the main address; informational
     }

@@ -6,15 +6,16 @@ function show(id, on) { document.getElementById(id).hidden = !on; }
 function onStructure() { var llc = document.querySelector('input[name=ls]:checked').value === 'llc'; later(function () { show('llc-info', llc); show('llc-part', llc); }); }
 function onMembers() {
   var n = Number(document.getElementById('members').value), st = document.getElementById('phys').value;
-  later(function () { show('single-info', n === 1); show('reason-part', n >= 1 && !!st); });
+  later(function () { irsStructure(); show('single-info', n === 1); show('multi-info', n > 1); show('reason-part', n >= 1 && !!st); });
 }
 function next() {
   var done = document.querySelector('input[name=ls]:checked') && document.getElementById('members').value && document.getElementById('phys').value && document.querySelector('input[name=why]:checked');
   if (!done) { show('err', true); return; }
-  location.href = 'identity.html';
+  // start.html?twist=outage-early: the outage page on an ordinary Continue (nothing sent yet).
+  location.href = irsGet('twist') === 'outage-early' ? 'service-unavailable.html' : 'identity.html';
 }
 </script></head>
-<body><p>Replica of the IRS EIN Assistant for engine tests, laid out as docs/portal-maps/irs-ein-online.md (2026-11-24) describes the live pages. Not affiliated with the IRS.</p>
+<body><p>Replica of the IRS EIN Assistant for engine tests, laid out as docs/portal-maps/irs-ein-online.md (2026-11-24) and docs/walks/irs-ein-2026-12-01.md describe the live pages. Not affiliated with the IRS.</p>
 <h1>Apply for an Employer Identification Number (EIN)</h1><h2>Legal Structure</h2>
 <div id="err" role="alert" hidden>Legal Structure: Selection is required.</div>
 <fieldset><legend>Choose type of legal structure*</legend>
@@ -27,12 +28,17 @@ function next() {
 </fieldset>
 <div id="llc-info" hidden><p>A Limited Liability Company (LLC) is an entity created by state statute.</p></div>
 <div id="llc-part" hidden>
+<h3>Tell us more about the members of the Limited Liability Company (LLC)</h3>
 <p><label for="members">How many member(s) are in the LLC?*</label> <input id="members" type="text" oninput="onMembers()"></p>
-<p><label for="phys">Please select the state/territory where the business is physically located*</label> <select id="phys" onchange="onMembers()"><option value="">Select</option><option value="NY">New York</option><option value="NJ">New Jersey</option><option value="FL">Florida</option><option value="MO">Missouri</option><option value="CA">California</option></select></p>
+<p><label for="phys">Please select the state/territory where the business is physically located*</label> <select id="phys" onchange="onMembers()"><option value="">Select an Option</option><option value="NY">New York (NY)</option><option value="NJ">New Jersey (NJ)</option><option value="FL">Florida (FL)</option><option value="MO">Missouri (MO)</option><option value="CA">California (CA)</option></select></p>
 </div>
 <div id="single-info" hidden><p>This is a Single-Member LLC, a disregarded entity by default.</p></div>
-<div id="reason-part" hidden><h3>Why is the LLC requesting an EIN?</h3>
-<fieldset><legend>Choose one reason why you are requesting an EIN*</legend>
+<div id="multi-info" hidden><h3>Confirm your selection of Multi Member Limited Liability Company (LLC) as the type of structure applying for an EIN</h3>
+<p>Due to the number of members in your LLC, you are considered a Multi-Member Limited Liability Company (LLC) as the type of structure applying for an EIN.</p>
+<p>Since you are a multi-member LLC, we must initially classify you as a partnership. If you do not wish to accept the default classification of partnership, you can: File Form 8832 (Entity Classification Election) to elect corporate status, or File Form 2553 (Election by a Small Business Corporation) to elect S corporation status.</p></div>
+<div id="reason-part" hidden><h3>Why is the <span data-structure>Single Member</span> Limited Liability Company (LLC) requesting an EIN?</h3>
+<p>If your main reason for applying is not on the list, please select the option you feel is closest to your main reason.</p>
+<fieldset><legend>Choose one reason that best describes why you are applying for an EIN*</legend>
 <label><input type="radio" name="why" value="new"> Started a new business</label><br>
 <label><input type="radio" name="why" value="hired"> Hired employee(s)</label><br>
 <label><input type="radio" name="why" value="bank"> Banking purposes</label><br>

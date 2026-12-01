@@ -79,6 +79,14 @@ export interface ScreenIntents {
    * still compares every line on the page with the approval before the irreversible click.
    */
   dynamicPrices?: string[];
+  /**
+   * Words in labels that follow the filing's own answers (regex source), dropped from labels before
+   * the drift snapshot is taken and compared; filling still sees the page's own labels. The IRS names
+   * the structure in its labels ("County where Multi Member Limited Liability Company (LLC) is
+   * located" for two or more members, "Single Member" for one; docs/walks/irs-ein-2026-12-01.md), so
+   * without this the screen would drift every time the member count changed between filings.
+   */
+  variableWords?: string[];
 }
 
 export function normalizeLabel(s: string): string {
@@ -98,14 +106,20 @@ export function kindsCompatible(want: FieldKind[] | undefined, have: FieldKind):
   return want.some((w) => TEXT_LIKE.has(w)) && TEXT_LIKE.has(have);
 }
 
-/** The inventory without the screen's per-run fields and prices (see ScreenIntents.dynamicFields, dynamicPrices). */
-export function structuralInventory(inv: PageInventory, screen: Pick<ScreenIntents, "dynamicFields" | "dynamicPrices">): PageInventory {
+/**
+ * The inventory without the screen's per-run fields and prices, and with its per-filing words taken
+ * out of labels (see ScreenIntents.dynamicFields, dynamicPrices, variableWords).
+ */
+export function structuralInventory(inv: PageInventory, screen: Pick<ScreenIntents, "dynamicFields" | "dynamicPrices" | "variableWords">): PageInventory {
   const dyn = (screen.dynamicFields ?? []).map((r) => new RegExp(r, "i"));
   const dynPrices = (screen.dynamicPrices ?? []).map((r) => new RegExp(r, "i"));
-  if (!dyn.length && !dynPrices.length) return inv;
+  const words = (screen.variableWords ?? []).map((r) => new RegExp(r, "gi"));
+  if (!dyn.length && !dynPrices.length && !words.length) return inv;
+  const plain = (label: string) => words.reduce((l, r) => l.replace(r, " "), label).replace(/\s+/g, " ").trim();
+  const fields = dyn.length ? inv.fields.filter((f) => !dyn.some((r) => r.test(f.label))) : inv.fields;
   return {
     ...inv,
-    fields: dyn.length ? inv.fields.filter((f) => !dyn.some((r) => r.test(f.label))) : inv.fields,
+    fields: words.length ? fields.map((f) => ({ ...f, label: plain(f.label) })) : fields,
     prices: dynPrices.length ? inv.prices.filter((p) => !dynPrices.some((r) => r.test(p.label))) : inv.prices,
   };
 }

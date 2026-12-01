@@ -1,5 +1,29 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>EIN Assignment | EIN Assistant (replica)</title><script src="_reflect.js"></script></head>
-<body><p>Replica of the IRS EIN Assistant for engine tests. Built from docs/walks/ny-irs-2026-11-18.md. Not affiliated with the IRS.</p>
-<h1>EIN Assignment</h1>
-<p>Congratulations! Your EIN has been successfully assigned.</p><p>EIN Assigned: 98-7654321</p><p>Legal Name: BLUE HARBOR CONSULTING LLC</p><p><a href="#">Download EIN Confirmation Letter</a></p>
-<p></p></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>EIN Assignment | EIN Assistant (replica)</title><script src="_reflect.js"></script>
+<script>
+// Laid out as the live page recorded on 2026-12-01 (docs/walks/irs-ein-2026-12-01.md). Test EIN only.
+document.addEventListener("DOMContentLoaded", function () {
+  var name = String(irsGet("legal-name")).toUpperCase();
+  document.getElementById("legal").textContent = name;
+  document.getElementById("nc").textContent = name.replace(/[^A-Z0-9&-]/g, "").slice(0, 4);
+});
+function download() {
+  // A minimal PDF; the live letter for a multi-member LLC came as CP_575_B.pdf.
+  var pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
+  a.download = irsMulti() ? "CP_575_B.pdf" : "CP_575.pdf";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+</script></head>
+<body><p>Replica of the IRS EIN Assistant for engine tests. Not affiliated with the IRS.</p>
+<h1>Apply for an Employer Identification Number (EIN)</h1><h2>EIN Assignment</h2>
+<div><p>Congratulations! Your EIN has been successfully assigned.</p><p>Save and/or print this page and the confirmation letter below for your permanent records.</p></div>
+<p><button type="button" onclick="window.print()">Print Page</button> <a href="#help">Help with saving and printing your letter</a></p>
+<h2>Your EIN</h2><h3>Your EIN Details</h3>
+<table>
+<tr><th scope="row">EIN assigned</th><td>98-7654321</td></tr>
+<tr><th scope="row">Legal name</th><td id="legal"></td></tr>
+<tr><th scope="row">Name control</th><td id="nc"></td></tr>
+<tr><th scope="row">Confirmation letter</th><td>This confirmation letter is your official IRS notice and contains important information regarding your EIN: <button type="button" onclick="download()">Download EIN confirmation Letter [PDF]</button></td></tr>
+</table>
+</body></html>

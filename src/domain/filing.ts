@@ -87,6 +87,7 @@ export const EinRequest = z.object({
   tradeName: z.string().optional(),
   /** Start date; the UI collects month + year. */
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** The online assistant sets December for an LLC ("defaulted to December due to your organization type"); another month needs Form 1128. */
   closingMonth: z.number().int().min(1).max(12).default(12),
   /** Four regulated-activity Yes/No answers (all required in the interview). */
   regulated: z.object({
@@ -103,8 +104,18 @@ export const EinRequest = z.object({
     otherCount: z.number().int().nonnegative().optional(),
     lowAnnualLiability: z.boolean().optional(),
   }).optional(),
-  /** Principal business activity: one of the 15 categories, plus a detail/description. */
-  businessActivity: z.object({ category: z.string().min(1), detail: z.string().optional() }).optional(),
+  /**
+   * Principal business activity: one of the 15 categories, then the follow-up questions the page
+   * reveals after it (docs/walks/irs-ein-2026-12-01.md: Construction asks "Do you focus on a single
+   * construction trade...?", then on No "Please choose one of the following:").
+   */
+  businessActivity: z.object({
+    category: z.string().min(1),
+    /** Answers to the follow-up choices, in the order the page asks them, e.g. ["No", "I construct NEW residential properties"]. Each must name exactly one of the page's choices. */
+    answers: z.array(z.string().min(1)).max(8).optional(),
+    /** Typed into a follow-up that asks for words ("type of consulting"); before `answers`, also the first follow-up's choice. */
+    detail: z.string().optional(),
+  }).optional(),
   /** Separate mailing address (P.O. box / international allowed). */
   mailingAddress: Address.optional(),
   /** CP 575 delivery: digital this session (rule 2) or by mail. */

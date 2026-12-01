@@ -1,5 +1,53 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Business activity | EIN Assistant (replica)</title><script src="_reflect.js"></script></head>
-<body><p>Replica of the IRS EIN Assistant for engine tests. Built from docs/walks/ny-irs-2026-11-18.md. Not affiliated with the IRS.</p>
-<h1>Business activity</h1>
-<fieldset><legend>Choose one category that best describes your business*</legend><label><input type="radio" name="cat" value="Accommodations" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Accommodations</label><br><label><input type="radio" name="cat" value="Construction" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Construction</label><br><label><input type="radio" name="cat" value="Finance" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Finance</label><br><label><input type="radio" name="cat" value="Food Service" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Food Service</label><br><label><input type="radio" name="cat" value="Health Care" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Health Care</label><br><label><input type="radio" name="cat" value="Insurance" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Insurance</label><br><label><input type="radio" name="cat" value="Manufacturing" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Manufacturing</label><br><label><input type="radio" name="cat" value="Real Estate" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Real Estate</label><br><label><input type="radio" name="cat" value="Rental & Leasing" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Rental & Leasing</label><br><label><input type="radio" name="cat" value="Retail" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Retail</label><br><label><input type="radio" name="cat" value="Social Assistance" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Social Assistance</label><br><label><input type="radio" name="cat" value="Transportation" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Transportation</label><br><label><input type="radio" name="cat" value="Warehousing" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Warehousing</label><br><label><input type="radio" name="cat" value="Wholesale" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Wholesale</label><br><label><input type="radio" name="cat" value="Other" onchange="document.getElementById('re-detail').style.display = this.value === 'Real Estate' ? 'block' : 'none'"> Other</label><br></fieldset><div id="re-detail" style="display:none"><fieldset><legend>Type of real estate activity</legend><label><input type="radio" name="re" value="Rent or lease owned property"> Rent or lease owned property</label><br><label><input type="radio" name="re" value="Use capital to build property"> Use capital to build property</label><br><label><input type="radio" name="re" value="Sell property for others"> Sell property for others</label><br><label><input type="radio" name="re" value="Manage real estate for others"> Manage real estate for others</label><br><label><input type="radio" name="re" value="Other"> Other</label><br></fieldset></div>
-<p><button type="button" onclick="location.href='review.html'">Continue</button></p></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Business activity | EIN Assistant (replica)</title><script src="_reflect.js"></script>
+<script>
+// Follow-ups revealed one by one after the category, a moment after each answer, as on the live page.
+// Construction: docs/walks/irs-ein-2026-12-01.md. Real Estate: docs/walks/ny-irs-2026-11-18.md. Other > Consulting: the Nov 24 portal map.
+function later(fn) { setTimeout(fn, 300); }
+function only(ids) { ['re-detail', 'con-detail', 'con-kind-part', 'other-detail', 'advice-part', 'consult-part'].forEach(function (id) { document.getElementById(id).hidden = ids.indexOf(id) < 0; }); }
+function onCategory(el) { later(function () { only({ 'Real Estate': ['re-detail'], 'Construction': ['con-detail'], 'Other': ['other-detail'] }[el.value] || []); }); }
+function onSingleTrade(el) { later(function () { document.getElementById('con-kind-part').hidden = el.value !== 'no'; }); }
+function onOther(el) { later(function () { document.getElementById('advice-part').hidden = el.value !== 'Consulting'; document.getElementById('consult-part').hidden = true; }); }
+function onAdvice(el) { later(function () { document.getElementById('consult-part').hidden = el.value !== 'yes'; }); }
+function next() {
+  var open = Array.from(document.querySelectorAll('fieldset, p.typed')).filter(function (f) { return f.offsetParent !== null; });
+  var missing = open.filter(function (f) { var i = f.querySelectorAll('input'); return i.length && !Array.from(i).some(function (x) { return x.type === 'radio' ? x.checked : x.value.trim(); }); });
+  if (missing.length) { var e = document.getElementById('err'); e.textContent = 'The following ' + missing.length + ' errors have occurred: Selection is required.'; e.hidden = false; return; }
+  location.href = 'review.html';
+}
+</script></head>
+<body><p>Replica of the IRS EIN Assistant for engine tests. Not affiliated with the IRS.</p>
+<h1>Additional Details: Provided Business Activity and Services</h1>
+<div id="err" role="alert" hidden></div>
+<p>All fields marked with an asterisk (*) are required.</p><h2>What does your business or organization do?</h2>
+<fieldset><legend>Choose one category that best describes your business*</legend>
+<label><input type="radio" name="cat" value="Accommodations" onchange="onCategory(this)"> Accommodations</label><br>
+<label><input type="radio" name="cat" value="Construction" onchange="onCategory(this)"> Construction</label><br>
+<label><input type="radio" name="cat" value="Finance" onchange="onCategory(this)"> Finance</label><br>
+<label><input type="radio" name="cat" value="Food Service" onchange="onCategory(this)"> Food Service</label><br>
+<label><input type="radio" name="cat" value="Health Care" onchange="onCategory(this)"> Health Care</label><br>
+<label><input type="radio" name="cat" value="Insurance" onchange="onCategory(this)"> Insurance</label><br>
+<label><input type="radio" name="cat" value="Manufacturing" onchange="onCategory(this)"> Manufacturing</label><br>
+<label><input type="radio" name="cat" value="Real Estate" onchange="onCategory(this)"> Real Estate</label><br>
+<label><input type="radio" name="cat" value="Rental & Leasing" onchange="onCategory(this)"> Rental &amp; Leasing</label><br>
+<label><input type="radio" name="cat" value="Retail" onchange="onCategory(this)"> Retail</label><br>
+<label><input type="radio" name="cat" value="Social Assistance" onchange="onCategory(this)"> Social Assistance</label><br>
+<label><input type="radio" name="cat" value="Transportation" onchange="onCategory(this)"> Transportation</label><br>
+<label><input type="radio" name="cat" value="Warehousing" onchange="onCategory(this)"> Warehousing</label><br>
+<label><input type="radio" name="cat" value="Wholesale" onchange="onCategory(this)"> Wholesale</label><br>
+<label><input type="radio" name="cat" value="Other" onchange="onCategory(this)"> Other</label><br>
+</fieldset>
+<div id="re-detail" hidden><fieldset><legend>Type of real estate activity</legend><label><input type="radio" name="re" value="Rent or lease owned property"> Rent or lease owned property</label><br><label><input type="radio" name="re" value="Use capital to build property"> Use capital to build property</label><br><label><input type="radio" name="re" value="Sell property for others"> Sell property for others</label><br><label><input type="radio" name="re" value="Manage real estate for others"> Manage real estate for others</label><br><label><input type="radio" name="re" value="Other"> Other</label><br></fieldset></div>
+<div id="con-detail" hidden><h3>Tell us more about your Construction activities</h3>
+<fieldset><legend>Do you focus on a single construction trade (concrete, framing, glass, roofing, siding, electrical, plumbing, HVAC, flooring, etc.)?*</legend><label><input type="radio" name="con-single" value="yes" onchange="onSingleTrade(this)"> Yes</label><br><label><input type="radio" name="con-single" value="no" onchange="onSingleTrade(this)"> No</label></fieldset>
+<div id="con-kind-part" hidden><fieldset><legend>Please choose one of the following:*</legend>
+<label><input type="radio" name="con-kind" value="new-residential"> I construct NEW residential properties (homes, condominiums, townhouses).</label><br>
+<label><input type="radio" name="con-kind" value="remodel"> I am involved in the remodeling of existing residential structures.</label><br>
+<label><input type="radio" name="con-kind" value="non-residential"> I construct non-residential properties (commercial, industrial).</label><br>
+<label><input type="radio" name="con-kind" value="other-structures"> I construct other types of structures (bridges, highways, water and sewer lines, pipelines, etc.).</label><br>
+</fieldset></div></div>
+<div id="other-detail" hidden><h3>Tell us more about your Other activities</h3>
+<fieldset><legend>Choose your primary activity*</legend><label><input type="radio" name="other-act" value="Consulting" onchange="onOther(this)"> Consulting</label><br><label><input type="radio" name="other-act" value="Manufacturing" onchange="onOther(this)"> Manufacturing</label><br><label><input type="radio" name="other-act" value="Rental" onchange="onOther(this)"> Rental</label><br><label><input type="radio" name="other-act" value="Repair" onchange="onOther(this)"> Repair</label><br><label><input type="radio" name="other-act" value="Sell goods" onchange="onOther(this)"> Sell goods</label><br><label><input type="radio" name="other-act" value="Service" onchange="onOther(this)"> Service</label><br><label><input type="radio" name="other-act" value="Other" onchange="onOther(this)"> Other</label></fieldset>
+<div id="advice-part" hidden><fieldset><legend>Do you provide operating advice and assistance to businesses and other organizations?*</legend><label><input type="radio" name="advice" value="yes" onchange="onAdvice(this)"> Yes</label> <label><input type="radio" name="advice" value="no" onchange="onAdvice(this)"> No</label></fieldset></div>
+<div id="consult-part" hidden><p class="typed"><label for="consulting">Please specify type of consulting (for example, management, marketing, etc.):*</label> <input id="consulting" type="text"></p></div>
+</div>
+<p><button type="button" onclick="history.back()">Back</button> <button type="button" onclick="next()">Continue</button> <button type="button">Cancel</button></p></body></html>

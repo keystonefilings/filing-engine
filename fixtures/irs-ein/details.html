@@ -3,27 +3,29 @@
 function onEmployees(el) { var yes = el.value === 'yes'; setTimeout(function () { document.getElementById('emp-follow').hidden = !yes; }, 300); }
 function next() {
   var groups = ['hv', 'wg', 'f720', 'atf', 'w2'];
-  var done = document.getElementById('legal-name').value && document.getElementById('county').value && groups.every(function (g) { return document.querySelector('input[name=' + g + ']:checked'); });
+  var done = document.getElementById('legal-name').value && document.getElementById('county').value && document.getElementById('phys-state').value && groups.every(function (g) { return document.querySelector('input[name=' + g + ']:checked'); });
   if (!done) { document.getElementById('err').hidden = false; return; }
   location.href = 'activity.html';
 }
 </script></head>
-<body><p>Replica of the IRS EIN Assistant for engine tests, laid out as docs/portal-maps/irs-ein-online.md (2026-11-24) describes the live pages. Not affiliated with the IRS.</p>
+<body><p>Replica of the IRS EIN Assistant for engine tests, laid out as docs/portal-maps/irs-ein-online.md (2026-11-24) and docs/walks/irs-ein-2026-12-01.md describe the live pages. Not affiliated with the IRS.</p>
 <h1>Apply for an Employer Identification Number (EIN)</h1><h2>Additional Details</h2>
-<div id="err" role="alert" hidden>Please answer every required question.</div>
+<div id="err" role="alert" hidden>The following 1 errors have occurred: Selection is required.</div>
 <h3>Tell us about the Limited Liability Company (LLC)</h3>
-<p><label for="legal-name">Legal name*</label> <input id="legal-name" type="text"> (must match articles of organization, if filed)</p>
-<p><label for="trade-name">Trade name/Doing business as</label> <input id="trade-name" type="text"></p>
-<p><label for="county">County where the LLC is located*</label> <input id="county" type="text"></p>
-<p><label for="phys-state">State/Territory where the LLC is located*</label> <select id="phys-state"><option value="">Select</option><option value="NY">New York</option><option value="NJ">New Jersey</option><option value="FL">Florida</option><option value="MO">Missouri</option><option value="CA">California</option></select></p>
-<p><label for="formation-state">State/Territory where articles of organization are (or will be) filed*</label> <select id="formation-state"><option value="">Select</option><option value="NY">New York</option><option value="NJ">New Jersey</option><option value="FL">Florida</option><option value="MO">Missouri</option><option value="CA">California</option></select></p>
-<p><label for="start-month">LLC Start Date*</label> <select id="start-month"><option value="">Month</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select> <label for="start-year">LLC Start Date year</label> <input id="start-year" type="text"></p>
-<h3>Tell us more about the LLC</h3>
-<fieldset><legend>Owns a highway motor vehicle with taxable gross weight 55,000 lb or more?*</legend><label><input type="radio" name="hv" value="yes"> Yes</label> <label><input type="radio" name="hv" value="no"> No</label></fieldset>
-<fieldset><legend>Involves gambling/wagering?*</legend><label><input type="radio" name="wg" value="yes"> Yes</label> <label><input type="radio" name="wg" value="no"> No</label></fieldset>
-<fieldset><legend>Needs to file Form 720 (Quarterly Federal Excise Tax Return)?*</legend><label><input type="radio" name="f720" value="yes"> Yes</label> <label><input type="radio" name="f720" value="no"> No</label></fieldset>
-<fieldset><legend>Sells or manufactures alcohol, tobacco, or firearms?*</legend><label><input type="radio" name="atf" value="yes"> Yes</label> <label><input type="radio" name="atf" value="no"> No</label></fieldset>
-<fieldset><legend>Has or expects employees who will receive Forms W-2 in the next 12 months?*</legend><label><input type="radio" name="w2" value="yes" onchange="onEmployees(this)"> Yes</label> <label><input type="radio" name="w2" value="no" onchange="onEmployees(this)"> No</label></fieldset>
+<p><label for="legal-name">Legal name of <span data-structure>Single Member</span> Limited Liability Company (LLC) (must match articles of organization, if filed)*</label> <input id="legal-name" type="text"> The legal name may not contain any of the following endings: 'Corp', 'Inc'.</p>
+<p><label for="trade-name">Trade name/Doing business as (only if different from legal name)</label> <input id="trade-name" type="text"> The trade name may not contain an ending such as 'LLC', 'LC', 'PLLC', 'PA', 'Corp', or 'Inc'.</p>
+<p><label for="county">County where <span data-structure>Single Member</span> Limited Liability Company (LLC) is located*</label> <input id="county" type="text"></p>
+<p><label for="phys-state">State/Territory where the <span data-structure>Single Member</span> Limited Liability Company (LLC) is located*</label> <select id="phys-state"><option value="">Select an Option</option><option value="NY">New York (NY)</option><option value="NJ">New Jersey (NJ)</option><option value="FL">Florida (FL)</option><option value="MO">Missouri (MO)</option><option value="CA">California (CA)</option></select></p>
+<p><label for="formation-state">State/Territory where articles of organization are (or will be) filed*</label> <select id="formation-state"><option value="">Select an Option</option><option value="NY">New York (NY)</option><option value="NJ">New Jersey (NJ)</option><option value="FL">Florida (FL)</option><option value="MO">Missouri (MO)</option><option value="CA">California (CA)</option></select></p>
+<fieldset><legend><span data-structure>Single Member</span> Limited Liability Company (LLC) Start Date*</legend>
+<label for="start-month">Month</label> <select id="start-month"><option value=""></option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select>
+<label for="start-year">Year</label> <input id="start-year" type="text"></fieldset>
+<h3>Tell us more about the Limited Liability Company (LLC)</h3>
+<fieldset><legend>Does your business own a highway motor vehicle with a taxable gross weight of 55,000 pounds or more?*</legend><label><input type="radio" name="hv" value="yes"> Yes</label> <label><input type="radio" name="hv" value="no"> No</label></fieldset>
+<fieldset><legend>Does your business involve gambling/wagering?*</legend><label><input type="radio" name="wg" value="yes"> Yes</label> <label><input type="radio" name="wg" value="no"> No</label></fieldset>
+<fieldset><legend>Does your business need to file Form 720 (Quarterly Federal Excise Tax Return)?*</legend><label><input type="radio" name="f720" value="yes"> Yes</label> <label><input type="radio" name="f720" value="no"> No</label></fieldset>
+<fieldset><legend>Does your business sell or manufacture alcohol, tobacco, or firearms?*</legend><label><input type="radio" name="atf" value="yes"> Yes</label> <label><input type="radio" name="atf" value="no"> No</label></fieldset>
+<fieldset><legend>Do you have, or do you expect to have, any employees who will receive Forms W-2 in the next 12 months? (Forms W-2 require additional filings with the IRS.)*</legend><label><input type="radio" name="w2" value="yes" onchange="onEmployees(this)"> Yes</label> <label><input type="radio" name="w2" value="no" onchange="onEmployees(this)"> No</label></fieldset>
 <div id="emp-follow" hidden><h3>Describe your employees</h3>
 <p><label for="wages-month">First date wages or annuities were or will be paid*</label> <select id="wages-month"><option value="">Month</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select> <label for="wages-year">First date wages or annuities were or will be paid year</label> <input id="wages-year" type="text"></p>
 <p>Highest number of employees expected in the next 12 months*. Total number of employees must be at least 1.</p>

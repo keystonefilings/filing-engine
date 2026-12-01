@@ -1,6 +1,6 @@
 # IRS EIN online (EIN Assistant)
 
-**Status:** mapped end to end up to the final "Submit EIN Request" button (step 5 of 6). Not submitted.
+**Status:** mapped end to end up to the final "Submit EIN Request" button on Nov 24 (not submitted), then through EIN Assignment and the CP 575 download on Dec 1, when a real multi-member LLC applied (`docs/walks/irs-ein-2026-12-01.md`, which also has the outage page seen twice after Submit). The Dec 1 notes below are marked **(Dec 1)**.
 **Browser:** first Claude's cloud browser as a guest (screens 0 to 3), then the user's own Chrome, where the user typed their own SSN on the Identity screen (Nov 24). No sign-in or account needed. The SSN is not recorded anywhere in this map.
 **Mapped:** Nov 24, 2026, UTC. Test data used: 1 member, New York, "Started a new business", Test Placeholder ZQXV LLC, 123 Test Placeholder St, 2 employees, Consulting > Management.
 **Fee:** free. The IRS page says "You never have to pay a fee for an EIN."
@@ -44,10 +44,11 @@
   - **LLC picked:** a confirm box shows what an LLC is and isn't, then two fields appear.
     - "How many member(s) are in the LLC?\*" (text, number)
     - "Please select the state/territory where the business is physically located\*" (dropdown: 50 states, DC, AS, FM, GU, MH, MP, PR, VI, and the Armed Forces codes AA/AP/AE). It has a "Community Property States" help topic.
-  - **Members = 1:** a confirm box says it's a Single-Member LLC, a disregarded entity by default, and that you file Form 8832 or 2553 to elect otherwise. A member count over 1 should give the multi-member path, but I didn't try it.
-  - **Then "Why is the ... requesting an EIN?" → "Choose one reason ...\*"** (radio):
+  - **Members = 1:** a confirm box says it's a Single-Member LLC, a disregarded entity by default, and that you file Form 8832 or 2553 to elect otherwise.
+  - **Members = 2 or more (Dec 1):** a box in the page (not a dialog), "Confirm your selection of Multi Member Limited Liability Company (LLC) as the type of structure applying for an EIN": a multi-member LLC is classified as a partnership by default; Form 8832 elects corporate status, Form 2553 S corporation status. From here on the pages name the structure in full ("Multi Member Limited Liability Company (LLC)").
+  - **Then "Why is the ... requesting an EIN?" → "Choose one reason that best describes why you are applying for an EIN\*"** (radio):
     - Started a new business
-    - Hired employee(s)
+    - Hired employee(s) (the "(s)" is part of the wording)
     - Banking purposes
     - Changed type of organization
     - Purchased active business
@@ -84,8 +85,12 @@
 - **Buttons:** Back, Continue, Cancel
 - **Test data used:** 123 Test Placeholder St, New York, NY 10001, 5555550100, No.
 
+## Between pages (Dec 1)
+Every Continue changes the address at once, then a full-page "Loading..." shows for about a second before the next page is drawn.
+
 ## Screen 5: Additional Details (part 1)
 - **URL:** /applyein/additionalDetails
+- **Wording (Dec 1):** the live labels name the structure, e.g. "Legal name of Multi Member Limited Liability Company (LLC) (must match articles of organization, if filed)\*", "County where Multi Member Limited Liability Company (LLC) is located\*", "State/Territory where the Multi Member Limited Liability Company (LLC) is located\*", "Multi Member Limited Liability Company (LLC) Start Date\*" (Month dropdown, Year text). The list below keeps the Nov 24 shorthand. State dropdowns read "Alabama (AL)" ... "New York (NY)".
 - **"Tell us about the Limited Liability Company (LLC)"**
   - **Legal name\*** "(must match articles of organization, if filed)". May not end in 'Corp', 'Inc', 'PA'. Only '-' and '&' allowed.
   - **Trade name/Doing business as** (optional, only if different). May not end in 'LLC', 'LC', 'PLLC', 'PA', 'Corp', 'Inc'. Only '-' and '&'.
@@ -113,25 +118,34 @@
 - **Other opens "Tell us more about your Other activities":** primary activity\* radio: Consulting, Manufacturing, Organization (religious, environmental, social or civic, athletic, etc.), Rental, Repair, Sell goods, Service, Other.
   - **Consulting** opens "Do you provide operating advice and assistance to businesses and other organizations?\*" Yes/No.
   - **Yes** opens "Please specify type of consulting (for example, management, marketing, etc.):\*" (text).
-  - Each other category and sub-choice has its own follow-up questions; only Other > Consulting > Yes was walked.
+  - **Construction (Dec 1)** opens "Tell us more about your Construction activities": "Do you focus on a single construction trade (concrete, framing, glass, roofing, siding, electrical, plumbing, HVAC, flooring, etc.)?\*" Yes/No; No opens "Please choose one of the following:\*": "I construct NEW residential properties (homes, condominiums, townhouses)." / "I am involved in the remodeling of existing residential structures." / "I construct non-residential properties (commercial, industrial)." / "I construct other types of structures (bridges, highways, water and sewer lines, pipelines, etc.)."
+  - Each other category and sub-choice has its own follow-up questions; only Other > Consulting > Yes and Construction > No were walked.
 - **Buttons:** Back, Continue, Cancel
 
-## Screen 7: Review & Submit. FINAL SCREEN, NOT SUBMITTED
+## Screen 7: Review & Submit (submitted on Dec 1)
 - **URL:** /applyein/reviewAndSubmit
 - **Warning:** "If any of the information below is incorrect, you will need to start a new application." There is no edit-in-place; Back is the only way to change answers.
 - **"How would you like to receive your EIN Confirmation Letter?\*"** radio:
   - Receive letter digitally in the next step (needs Adobe Reader; view, print, save now; not mailed)
   - Receive letter by mail (up to 4 weeks, to the mailing address given)
 - **Summary blocks shown:** Legal Structure; LLC Information (legal name, county, state, start date, articles state); Addresses (physical location, phone, "Mail directed To"); Responsible Party (name with " SOLE MBR" appended, SSN/ITIN masked XXX-XX-####); Employee Information; Principal Business Activity ("What your business/organization does", "Principal product/service"); Additional LLC Information (the five Yes/No answers); Reason for Applying.
+- **Summary rows, multi-member (Dec 1):** Organization Type "MULTI MEMBER LIMITED LIABILITY COMPANY (LLC)"; Legal name; County; State/Territory (code); Start date ("December 2026", not capitals); Closing month of accounting year ("December (... defaulted to December due to your organization type ... complete Form 1128)"); State/Territory where articles of organization are (or will be) filed (code); Physical Location (two lines: street, then "CITY ST ZIP"); Phone Number (###-###-####); Mail directed To (empty when No); Name ("<FIRST> <LAST> MBR"); SSN/ITIN (XXX-XX-####); What your business/organization does; Principal product/service (the IRS's phrase, e.g. "RESIDENTIAL CONSTRUCTION"); Owns a 55,000 pounds or greater highway motor vehicle; Involves gambling/wagering; Involves alcohol, tobacco, or firearms; Files Form 720 (Quarterly Federal Excise Tax Return); Has employees who receive Forms W-2; Reason for Applying. No Employee Information block with employees = No.
 - Everything is shown back in UPPER CASE.
 - **Final button:** "Submit EIN Request". Text: processing "can take up to two minutes". Also Back and Cancel.
-- **Not pressed.** Pressing it would issue a real EIN to the test LLC under the user's SSN.
+- **Nov 24: not pressed.** Pressing it would have issued a real EIN to the test LLC under the user's SSN.
+- **After the click (Dec 1):** "Your application is being processed" / "It can take up to two minutes for your application to be processed", the address still on `reviewAndSubmit`; a few seconds on Dec 1.
 
-## Screen 8: EIN Assignment
-- Not reached. Per the review screen, the digital option shows the CP 575 letter here.
+## Screen 8: EIN Assignment (Dec 1)
+- **URL:** /applyein/einAssignment. "Congratulations! Your EIN has been successfully assigned." "Save and/or print this page and the confirmation letter below for your permanent records." **Print Page**; "Help with saving and printing your letter".
+- **"Your EIN Details":** EIN assigned (##-#######), Legal name (capitals), Name control (four characters), Confirmation letter with **"Download EIN confirmation Letter [PDF]"**: an ordinary download, `CP_575_B.pdf` (~10 KB) for the multi-member LLC, "IRS Notice CP575B", listing Form 1065 and its due date.
+
+## Outage page (Dec 1)
+- **URL:** /applyein/serviceUnavailable. "Apply for an Employer Identification Number (EIN) online is currently unavailable" / "We apologize for the inconvenience, but the system is experiencing technical difficulties. Please try back later. If the problem continues, please submit a Form SS-4 by fax or mail." One button: "Go back to Apply for an employer identification number (EIN)". No progress tracker.
+- Seen twice right after "Submit EIN Request" (no EIN shown), and once when opening an old link straight to Legal Structure.
 
 ## Not mapped
-- EIN Assignment (where the CP 575 confirmation letter is downloaded), since that needs a real submit.
-- The separate mailing address block, the employees = No path, and the third-party designee path.
-- The other legal structures' screen 2 branches, and the multi-member LLC branch.
+- ~~EIN Assignment~~, ~~the employees = No path~~ and ~~the multi-member LLC branch~~: mapped Dec 1.
+- The separate mailing address block and the third-party designee path.
+- The other legal structures' screen 2 branches; the spouses / community-property question for two-member LLCs.
+- What the IRS shows when it refuses an application (as opposed to the outage page).
 - Screens 3 to 7 were walked on Nov 24 with the user's own SSN, typed by the user; everything else was fake. The session was left on Review & Submit unsubmitted and should simply be abandoned (15-minute timeout).

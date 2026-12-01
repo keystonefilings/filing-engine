@@ -1,5 +1,48 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Review and Submit | EIN Assistant (replica)</title><script src="_reflect.js"></script></head>
-<body><p>Replica of the IRS EIN Assistant for engine tests. Built from docs/walks/ny-irs-2026-11-18.md. Not affiliated with the IRS.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Review and Submit | EIN Assistant (replica)</title><script src="_reflect.js"></script>
+<script>
+// The summary shows back what was entered, in capitals, as the live page does (docs/walks/irs-ein-2026-12-01.md).
+var up = function (s) { return String(s || "").toUpperCase(); };
+var yn = function (k) { return up(irsGet(k)) || "NO"; };
+var code = function (k) { var m = /\(([A-Z]{2})\)\s*$/.exec(irsGet(k + ":text")); return m ? m[1] : irsGet(k); };
+function row(label, value) { return "<tr><th scope=\"row\">" + label + "</th><td>" + value + "</td></tr>"; }
+function phone(d) { d = String(d || "").replace(/\D/g, ""); return d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6) : d; }
+document.addEventListener("DOMContentLoaded", function () {
+  var multi = irsMulti();
+  var county = irsGet("twist") === "county" ? "QUEENS" : up(irsGet("county"));
+  var mail = irsGet("hasmail") === "yes" ? up(irsGet("mail-street")) + "<br>" + up(irsGet("mail-city")) + " " + code("mail-state") + " " + irsGet("mail-zip") : "";
+  document.getElementById("summary").innerHTML =
+    "<h3>Legal Structure</h3><table>" + row("Organization Type", (multi ? "MULTI MEMBER" : "SINGLE MEMBER") + " LIMITED LIABILITY COMPANY (LLC)") + "</table>" +
+    "<h3>Limited Liability Company (LLC) Information</h3><table>" +
+      row("Legal name", up(irsGet("legal-name"))) + row("County", county) + row("State/Territory", irsGet("phys-state")) +
+      row("Start date", irsGet("start-month:text") + " " + irsGet("start-year")) +
+      row("Closing month of accounting year", "December (The closing month of the accounting year is defaulted to December due to your organization type. To change your closing month of accounting year, complete Form 1128)") +
+      row("State/Territory where articles of organization are (or will be) filed", irsGet("formation-state")) + "</table>" +
+    "<h3>Addresses</h3><table>" +
+      row("Physical Location", up(irsGet("street")) + "<br>" + up(irsGet("city")) + " " + code("state") + " " + irsGet("zip")) +
+      row("Phone Number", phone(irsGet("phone"))) + row("Mail directed To", mail) + "</table>" +
+    "<h3>Responsible Party of the LLC</h3><table>" +
+      row("Name", up(irsGet("first") + " " + irsGet("last")) + (multi ? " MBR" : " SOLE MBR")) + row("SSN/ITIN", "XXX-XX-" + irsGet("ssn4")) + "</table>" +
+    "<h3>Principal Business Activity</h3><table>" + row("What your business/organization does", up(irsGet("cat"))) + row("Principal product/service", up(irsGet("con-kind:text") || irsGet("re:text") || irsGet("consulting"))) + "</table>" +
+    "<h3>Additional Limited Liability Company (LLC) Information</h3><table>" +
+      row("Owns a 55,000 pounds or greater highway motor vehicle", yn("hv")) + row("Involves gambling/wagering", yn("wg")) +
+      row("Involves alcohol, tobacco, or firearms", yn("atf")) + row("Files Form 720 (Quarterly Federal Excise Tax Return)", yn("f720")) +
+      row("Has employees who receive Forms W-2", yn("w2")) + row("Reason for Applying", up(irsGet("why:text"))) + "</table>";
+});
+// "Your application is being processed": the address stays on Review & Submit while it shows (Dec 1).
+function submitRequest() {
+  document.getElementById("page").hidden = true;
+  document.getElementById("processing").hidden = false;
+  // start.html?twist=outage: the outage page instead of an EIN, as twice on Dec 1.
+  setTimeout(function () { location.href = irsGet("twist") === "outage" ? "service-unavailable.html" : "assignment.html"; }, 2500);
+}
+</script></head>
+<body><div id="page"><p>Replica of the IRS EIN Assistant for engine tests. Not affiliated with the IRS.</p>
 <h1>Review and Submit</h1>
-<p>Legal structure: Limited Liability Company (LLC)</p><p>Responsible party SSN/ITIN: ***-**-6789</p><fieldset><legend>How would you like to receive your EIN Confirmation Letter?</legend><label><input type="radio" name="letter" value="digital"> Receive letter digitally in the next step</label><br><label><input type="radio" name="letter" value="mail"> Receive letter by mail (allow up to 4 weeks for delivery)</label><br></fieldset>
-<p><button type="button" onclick="history.back()">Back</button> <button type="button" onclick="location.href='assignment.html'">Submit EIN Request</button></p></body></html>
+<p>Review your information before submitting. Please review the information you are about to submit. If any of the information below is incorrect, you will need to start a new application. Click the "Submit EIN Request" button at the bottom of the page to receive your EIN.</p>
+<h2>How would you like to receive your EIN Confirmation Letter?</h2>
+<fieldset><legend>You have two options for receiving your confirmation letter. Please choose one below*</legend><label><input type="radio" name="letter" value="digital"> Receive letter digitally in the next step</label><br><label><input type="radio" name="letter" value="mail"> Receive letter by mail (allow up to 4 weeks for delivery)</label><br></fieldset>
+<h2>Summary of your information</h2><div id="summary"></div>
+<p>Click "Submit EIN Request" to send your request and receive your EIN. Once you submit, please wait while your application is being processed. It can take up to two minutes for your application to be processed.</p>
+<p><button type="button" onclick="history.back()">Back</button> <button type="button" onclick="submitRequest()">Submit EIN Request</button> <button type="button">Cancel</button></p></div>
+<div id="processing" hidden><h1>Your application is being processed</h1><p>It can take up to two minutes for your application to be processed</p></div>
+</body></html>

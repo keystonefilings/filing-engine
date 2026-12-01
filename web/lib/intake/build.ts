@@ -29,6 +29,29 @@ export function rawFromFormData(fd: FormData): Raw {
   return out;
 }
 
+/**
+ * ein.businessActivity.answers from the intake: the choices the IRS asks for after the category, in
+ * its order (docs/walks/irs-ein-2026-12-01.md). Construction: single trade?, then (on No) what it
+ * builds. Other: the primary activity, then (Consulting) whether it advises organizations. The words
+ * the IRS asks for after that go in ein.businessActivity.detail.
+ */
+export function irsActivityAnswers(raw: Record<string, string | undefined>, category: string | undefined): string[] {
+  const yn = (v: string | undefined) => (v === "yes" ? "Yes" : v === "no" ? "No" : undefined);
+  const out: (string | undefined)[] = [];
+  if (category === "Construction") {
+    const single = yn(raw["intake.portal.irsConstructionSingleTrade"]);
+    out.push(single);
+    if (single === "No") out.push(raw["intake.portal.irsConstructionKind"]?.trim() || undefined);
+  } else if (category === "Other") {
+    const act = raw["intake.portal.irsOtherActivity"]?.trim() || undefined;
+    out.push(act);
+    if (act === "Consulting") out.push(yn(raw["intake.portal.irsConsultingAdvice"]));
+  }
+  const answers: string[] = [];
+  for (const a of out) { if (!a) break; answers.push(a); } // stop at the first unanswered one: the rest follow from it
+  return answers;
+}
+
 // ---------------------------------------------------------------- path helpers
 
 export function setPath(obj: Record<string, unknown>, path: string, value: unknown): void {
@@ -340,6 +363,9 @@ function postProcess(kind: FilingKind, r: Record<string, unknown>, raw: Raw): vo
     // V24: the physical state is the state of the physical address the form already asks for.
     const physical = ((r.ein as Record<string, unknown> | undefined)?.responsibleParty as { address?: { state?: string } } | undefined)?.address?.state;
     if (physical && !(r.ein as Record<string, unknown>).physicalState) setPath(r, "ein.physicalState", physical);
+    // The IRS's follow-up questions after the activity category, answered in the order it asks them.
+    const answers = irsActivityAnswers(raw, ((r.ein as { businessActivity?: { category?: string } } | undefined)?.businessActivity?.category));
+    if (answers.length) setPath(r, "ein.businessActivity.answers", answers);
   }
 
   const payroll = r.payroll as Record<string, unknown> | undefined;

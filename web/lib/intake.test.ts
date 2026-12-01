@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FILING_KINDS, filingKind } from "./intake/forms.ts";
-import { allFields, buildRequest, type Raw } from "./intake/build.ts";
+import { FILING_KINDS, filingKind, IRS_CONSTRUCTION_KINDS } from "./intake/forms.ts";
+import { allFields, buildRequest, irsActivityAnswers, type Raw } from "./intake/build.ts";
 import { seal, unseal } from "./seal.ts";
 import { withFirmDefaults } from "./firm-defaults.ts";
 import { answersFrom } from "./client-answers.ts";
@@ -431,6 +431,21 @@ test("decision 9: partner forms offer our registered agent where it's set up, pr
   const { kind } = withFirmDefaults(nj, ent);
   const f = kind.sections.flatMap((s) => s.items).find((i) => i.kind === "field" && i.path === "formation.registeredAgentChoice") as { options: { value: string }[] };
   assert.ok(f.options.some((o) => o.value === "filing_company"));
+});
+
+test("the EIN form answers the IRS's business-activity follow-ups in its order (Dec 1 recording)", () => {
+  const k = filingKind("irs-ein")!;
+  const build = (raw: Record<string, string>) => (buildRequest(k, { "ein.formationState": "NY", "ein.startDate": "2026-12", ...raw }, ctx).request as any).ein?.businessActivity;
+  const construction = build({ "ein.businessActivity.category": "Construction", "intake.portal.irsConstructionSingleTrade": "no", "intake.portal.irsConstructionKind": "I construct NEW residential properties (homes, condominiums, townhouses)." });
+  assert.deepEqual(construction.answers, ["No", "I construct NEW residential properties (homes, condominiums, townhouses)."]);
+  const consulting = build({ "ein.businessActivity.category": "Other", "intake.portal.irsOtherActivity": "Consulting", "intake.portal.irsConsultingAdvice": "yes", "ein.businessActivity.detail": "Management" });
+  assert.deepEqual(consulting.answers, ["Consulting", "Yes"]);
+  assert.equal(consulting.detail, "Management");
+  assert.equal(build({ "ein.businessActivity.category": "Retail" }).answers, undefined);
+  assert.deepEqual(irsActivityAnswers({ "intake.portal.irsConstructionSingleTrade": "yes" }, "Construction"), ["Yes"]);
+  // The kinds are the IRS's words, so the engine can match them exactly.
+  const kinds = allFields(k).find((f) => f.path === "intake.portal.irsConstructionKind")!.field.options!.map((o) => o.value);
+  assert.deepEqual(kinds, IRS_CONSTRUCTION_KINDS);
 });
 
 test("decision 15: the EIN form lists every state, and the filing is for the state where the LLC was formed", () => {

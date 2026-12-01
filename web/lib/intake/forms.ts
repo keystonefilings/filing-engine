@@ -112,6 +112,13 @@ export const NY_COUNTIES = [
 ];
 
 const opts = (...values: string[]) => values.map((v) => ({ value: v, label: v }));
+/** The IRS's choices after "No" to a single construction trade, verbatim (Dec 1 recording). */
+export const IRS_CONSTRUCTION_KINDS = [
+  "I construct NEW residential properties (homes, condominiums, townhouses).",
+  "I am involved in the remodeling of existing residential structures.",
+  "I construct non-residential properties (commercial, industrial).",
+  "I construct other types of structures (bridges, highways, water and sewer lines, pipelines, etc.).",
+];
 const lv = (pairs: [string, string][]) => pairs.map(([value, label]) => ({ value, label }));
 
 // ---------------------------------------------------------------- field helpers
@@ -703,7 +710,7 @@ const irsEin: FilingKind = {
         f("ein.memberCount", "Number of members", "number", { required: true, min: 1, ref: "Screen 2, How many members" }),
         f("ein.county", "County where the LLC is located", "text", { required: true, ref: "Screen 5, County" }),
         f("ein.startDate", "LLC start date (month and year)", "month", { required: true, transform: "monthToDate", ref: "Screen 5, LLC Start Date" }),
-        f("ein.closingMonth", "Last month of the accounting year", "select", { defaultValue: "12", options: lv([["1", "January"], ["2", "February"], ["3", "March"], ["4", "April"], ["5", "May"], ["6", "June"], ["7", "July"], ["8", "August"], ["9", "September"], ["10", "October"], ["11", "November"], ["12", "December"]]), ref: "engine (closing month)" }),
+        f("ein.closingMonth", "Last month of the accounting year", "select", { defaultValue: "12", help: "The IRS sets December for an LLC that applies online; another month needs Form 1128 after the EIN is issued.", options: lv([["1", "January"], ["2", "February"], ["3", "March"], ["4", "April"], ["5", "May"], ["6", "June"], ["7", "July"], ["8", "August"], ["9", "September"], ["10", "October"], ["11", "November"], ["12", "December"]]), ref: "engine (closing month)" }),
         f("ein.reason", "Why the LLC needs an EIN", "radio", { required: true, defaultValue: "new_business", options: lv([["new_business", "Started a new business"], ["hired_employees", "Hired employees"], ["banking", "Banking purposes"], ["changed_organization", "Changed type of organization"], ["purchased_business", "Purchased an active business"]]), ref: "Screen 2, reason" }),
       ],
     },
@@ -741,8 +748,12 @@ const irsEin: FilingKind = {
       ref: "Screen 6: Additional Details (part 2)",
       items: [
         f("ein.businessActivity.category", "Category that best describes the business", "select", { required: true, options: opts("Accommodations", "Construction", "Finance", "Food Service", "Health Care", "Insurance", "Manufacturing", "Real Estate", "Rental & Leasing", "Retail", "Social Assistance", "Transportation", "Warehousing", "Wholesale", "Other"), ref: "Screen 6, category" }),
+        // The IRS's own follow-ups, word for word (docs/walks/irs-ein-2026-12-01.md); build.ts turns them into ein.businessActivity.answers.
+        f("intake.portal.irsConstructionSingleTrade", "Does the business focus on a single construction trade (concrete, framing, glass, roofing, siding, electrical, plumbing, HVAC, flooring, etc.)?", "yesno", { required: true, showIf: { path: "ein.businessActivity.category", equals: "Construction" }, ref: "Screen 6, Construction" }),
+        f("intake.portal.irsConstructionKind", "Which describes the business best?", "select", { required: true, options: opts(...IRS_CONSTRUCTION_KINDS), showIf: { path: "intake.portal.irsConstructionSingleTrade", equals: "no" }, ref: "Screen 6, Construction, not a single trade" }),
         f("intake.portal.irsOtherActivity", "Primary activity", "select", { required: true, options: opts("Consulting", "Manufacturing", "Organization", "Rental", "Repair", "Sell goods", "Service", "Other"), showIf: { path: "ein.businessActivity.category", equals: "Other" }, ref: "Screen 6, Other activities" }),
-        f("ein.businessActivity.detail", "What the business does, in a few words (e.g. management consulting)", "text", { required: true, ref: "Screen 6, follow-up questions" }),
+        f("intake.portal.irsConsultingAdvice", "Does the business provide operating advice and assistance to businesses and other organizations?", "yesno", { required: true, showIf: { path: "intake.portal.irsOtherActivity", equals: "Consulting" }, ref: "Screen 6, Other > Consulting" }),
+        f("ein.businessActivity.detail", "What the business does, in a few words (e.g. management consulting)", "text", { required: true, help: "The IRS asks for this in words for some activities, such as the type of consulting.", ref: "Screen 6, follow-up questions" }),
       ],
     },
     {
@@ -758,8 +769,8 @@ const irsEin: FilingKind = {
     { id: "irs-owner-application", ref: "Screen 3, Your role: one of the owners", text: "I am the responsible party named above and one of the LLC's owners or members, or its managing member. I authorize the filing company to complete and submit this EIN application for me, as one of the owners, with the details above." },
   ],
   gaps: [
-    "Only the LLC path is mapped; other legal structures, the multi-member branch and the mailing-address branch were not walked.",
-    "The EIN Assignment screen (CP 575 download) is unmapped because it needs a real submission.",
+    "Only the LLC path is mapped; other legal structures and the mailing-address branch were not walked.",
+    "Business-activity follow-ups are mapped for Construction (not a single trade) and Other > Consulting; another category's questions stop the run, before anything is sent, for the filing company to answer.",
   ],
 };
 
