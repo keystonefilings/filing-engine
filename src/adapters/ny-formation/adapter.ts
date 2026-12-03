@@ -28,9 +28,9 @@ import { nyTaxOnShares } from "../../fees/table.js";
  * checks are shared with the other NY DOS flows (adapters/ny-dos/common.ts).
  *
  * Par-value shares (Screen D1 "Share Value", walk 2026-11-18): Par Value is picked and the par
- * amount typed into the field that appears. DOS computes the Tax On Shares itself; the approval
- * quotes it from the share answers (fees/table.ts nyTaxOnShares) and the payment page's fee check
- * stops the run before File Document when the page shows a different amount.
+ * amount typed into the field that appears. DOS computes the Tax On Shares itself. The approval
+ * quotes it at $0 (fees/table.ts nyTaxOnShares; DOS charged $0.00 on the live filing of 2026-12-03)
+ * and the payment page's fee check stops the run before File Document if the page shows a tax.
  */
 
 function formation(ctx: StepContext) {
@@ -186,13 +186,13 @@ const llcForm: ScreenStep = {
 
 /**
  * The form shows "Tax On Shares $..." under Shares. It is recorded beside the approval's quote, as
- * evidence for the walk; the payment page's fee check is what stops a run on a different amount.
+ * evidence (par-value shares have not been seen live); the payment page's fee check is what stops a run on a different amount.
  */
 async function noteTaxOnShares(ctx: StepContext, shares: number, parUsd: number | undefined) {
   const text = (await ctx.page.locator("body").innerText()).replace(/\s+/g, " ");
   const shown = /tax on shares\s*\$?\s*([\d,]+\.\d{2})/i.exec(text)?.[1];
   let quoted: string;
-  try { quoted = `$${money(nyTaxOnShares(shares, parUsd))}`; } catch { quoted = "none in the fee table"; }
+  try { quoted = `$${money(nyTaxOnShares())}`; } catch { quoted = "none in the fee table"; }
   await ctx.note(`shares: ${shares} ${parUsd ? `at $${parUsd} par` : "without par value"}; the form shows Tax On Shares ${shown ? `$${shown}` : "(not shown)"}; quoted ${quoted}`);
 }
 

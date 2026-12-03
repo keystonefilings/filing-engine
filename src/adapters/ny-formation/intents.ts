@@ -145,10 +145,10 @@ export const NY_SCREENS = {
 
 /**
  * The business corporation's Payment Information: the same fields, its own fee lines ($125 plus
- * the tax on shares the page computes), so its own approved snapshot. The Tax on Shares and the
- * total follow each filing's share answers, so they are left out of the drift snapshot; the fee
- * check compares them with the approval's quote, and a tax the page computes differently stops
- * the run before File Document.
+ * the tax on shares the page computes, $0.00 on the live filing of 2026-12-03), so its own approved
+ * snapshot. The Tax on Shares and the total are computed by the page, so they are left out of the
+ * drift snapshot; the fee check compares them with the approval, and a tax the page shows that the
+ * approval did not quote stops the run before File Document.
  */
 export const NY_BCL_PAYMENT: ScreenIntents = {
   ...NY_SCREENS.payment, screenKey: "ny.bcl_payment", title: "Payment Information (business corporation)",

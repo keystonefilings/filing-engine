@@ -101,26 +101,25 @@ describe("EIN-only filings take any formation state (decision 15)", () => {
 });
 
 describe("fee figures confirmed on the live checkouts (decision 16)", () => {
-  it("the production fee table quotes NY's tax on shares, NJ's $103.50 LLC and its $52/$27 standing certificate", async () => {
+  it("the production fee table quotes NY's tax on shares at $0, NJ's $103.50 LLC and its $52/$27 standing certificate", async () => {
     const { expectedFees, totalUsd, nyTaxOnShares } = await import("../src/fees/table.js");
     const { readFileSync } = await import("node:fs");
     const prod = JSON.parse(readFileSync("config/fees.json", "utf8")); // the tests' own table is test/fees.test.json
-    // NY: 200 shares without par value pay 5 cents each, $10; any shares pay at least $10.
-    expect(nyTaxOnShares(200, undefined, prod)).toBe(10);
-    expect(nyTaxOnShares(20, undefined, prod)).toBe(10);
-    expect(totalUsd(expectedFees("NY", "formation", { nyEntityType: "business_corporation", stockShares: 200 }, prod))).toBe(135);
+    // NY: no tax on shares, as DOS charged on the live filing of 2026-12-03 (the owner's call; it replaces decision 16's s.180 quote).
+    expect(nyTaxOnShares(prod)).toBe(0);
+    expect(totalUsd(expectedFees("NY", "formation", { nyEntityType: "business_corporation" }, prod))).toBe(125);
     // NJ: $100 + the $3.50 card portal fee; standing certificates $50/$25 + $2 by card.
     expect(totalUsd(expectedFees("NJ", "formation", { paymentMethod: "credit_card" }, prod))).toBe(103.5);
     expect(totalUsd(expectedFees("NJ", "standing_certificate", { paymentMethod: "credit_card", entityType: "LLC" }, prod))).toBe(52);
     expect(totalUsd(expectedFees("NJ", "standing_certificate", { paymentMethod: "credit_card", entityType: "DP" }, prod))).toBe(27);
   });
 
-  it("the site's copy says so: no 'no tax' line for NY corporations, and NJ's totals", async () => {
+  it("the site's copy says so: no tax on shares for NY corporations, and NJ's totals", async () => {
     const { filingKind } = await import("../web/lib/intake/forms.js");
     const corp = filingKind("ny-corp")!.feeNote;
-    expect(corp).not.toMatch(/no tax/i);
-    expect(corp).toContain("5 cents");
-    expect(corp).toContain("at least $10");
+    expect(corp).toContain("State filing fee $125.");
+    expect(corp).toMatch(/no tax on shares/);
+    expect(corp).not.toMatch(/5 cents|at least \$10|\$135/);
     expect(filingKind("nj-llc")!.feeNote).toContain("$103.50");
     expect(filingKind("nj-llc")!.feeNote).toContain("certificate of standing $52");
     const { readFileSync } = await import("node:fs");

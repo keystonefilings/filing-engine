@@ -106,10 +106,8 @@
           "label": "Certificate of Incorporation filing fee",
           "statutory": 125,
           "taxOnShares": {
-            "parValueRate": 0.0005,
-            "noParPerShareUsd": 0.05,
-            "minimumUsd": 10,
-            "_source": "NY Tax Law s.180, confirmed by the owner on the live checkout (decision 16, 2026-11-26): New York charges the tax. Shares without par value: 5 cents each; shares with a par value: 1/20 of 1% of their total par value; at least $10 either way (200 no-par shares: $10). The engine quotes it at approval; the payment page's fee check stops a run when the page shows a different amount. The form showed Tax On Shares $0.00 for 200 no-par shares on the 2026-11-24 walk; that is not the amount charged."
+            "amountUsd": 0,
+            "_source": "Set by the owner on 2026-12-03 from that day's live filing: DOS showed Tax on Shares $0.00 for 200 shares without par value, charged $125 + $5 plain copy = $130 from the draw-down account, and filed the certificate (docs/walks/ny-bcl-irs-corp-2026-12-03.md). This replaces decision 16 of 2026-11-26 (Tax Law s.180: 5 cents a no-par share, 1/20 of 1% of total par value, at least $10). Par-value shares were not seen live; the payment page's fee check stops a run before File Document if the page shows a tax."
           }
         }
       }

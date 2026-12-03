@@ -88,8 +88,8 @@ Legend: `*` = required. FINAL = the button that files and charges. STOP = attest
 - Additional Services checkboxes: Plain Copy ($5.00), Certified Copy ($10.00), Certificate of Existence ($25.00).
 - Fee Information:
   - BCL: Certificate Filing Fee $125.00 + Tax on Shares (computed; $0.00 shown for 200 no-par shares) + extras. Seen total $165.00 with all three extras.
-  - Correction (Nov 26, decision 16): the owner confirmed on the live checkout that New York charges the tax on shares under Tax Law s.180 (5 cents a no-par share, 1/20 of 1% of total par value, at least $10). The $0.00 above is not the amount charged; the fee table quotes s.180.
-  - **Contrary evidence (live filing, 2026-12-03), for the owner to decide:** 200 no-par shares, the page showed Tax on Shares $0.00 and TOTAL FEE $125.00, $130.00 with a plain copy; $130.00 was paid from the draw-down account and DOS filed the certificate (Screen F2 and the receipt email). With the fee table as it stands the engine quotes $140 for that filing, deposits it, and stops here on the fee check. The fee table is unchanged until the owner decides.
+  - Nov 26 (decision 16): the owner had confirmed the tax on shares under Tax Law s.180 (5 cents a no-par share, 1/20 of 1% of total par value, at least $10), and the fee table quoted it. **Replaced on 2026-12-03** (next line).
+  - **Live filing, 2026-12-03:** 200 no-par shares, the page showed Tax on Shares $0.00 and TOTAL FEE $125.00, $130.00 with a plain copy; $130.00 was paid from the draw-down account and DOS filed the certificate (Screen F2 and the receipt email). The owner decided to go with what DOS charged: the fee table quotes Tax on Shares $0 (`config/fees.json` NY.formation.entityFees.business_corporation.taxOnShares). Par-value shares have not been filed live; if the page ever shows a tax, the fee check stops the run before File Document.
   - LLC: Certificate Filing Fee $200.00, Tax on Shares $0.00, Plain $5, Certified $10, Existence $25. Seen TOTAL FEE $240.00.
 - E-mail Address: "Please provide an e-mail address to send the filing receipts and related documents": Distribution E-mail Address (read-only, from the service-company profile), Cc E-mail Address.
 - Payment: *Select One: Credit Card / Drawdown Account. Drawdown select ("--Select One--" / "<company> - F##"), Account Balance shown ("$.00" when empty). Note: card payments redirect to the processor and come back.
@@ -193,11 +193,11 @@ Order of a run:
 8. On the filing's Payment screen pick Drawdown Account, check the balance covers the Total Fee, and that the Total Fee equals the deposited amount. Then the usual Payment Authorization and FINAL button.
 
 Cost rules (the deposit amount):
-- Base filing fee by filing type, from `config/fees.json` NY (LLC Articles $200, BCL Certificate of Incorporation $125 plus Tax on Shares as the page computes it, dissolution $60, name-change amendment $60, Certificate of Change $30, Certificate of Status $25 short form, copy requests $5 per document plain, E-Submission fees per filing type).
+- Base filing fee by filing type, from `config/fees.json` NY (LLC Articles $200, BCL Certificate of Incorporation $125 with Tax on Shares quoted at $0 (what DOS charged on the live filing of 2026-12-03), dissolution $60, name-change amendment $60, Certificate of Change $30, Certificate of Status $25 short form, copy requests $5 per document plain, E-Submission fees per filing type).
 - Plus every additional service the request asks for, counted per document where the page says per document: Plain Copy $5.00, Certified Copy $10.00, Certificate of Existence $25.00 (formation), Certificate of Status Short-Form $25.00 (E-Submission).
 - Plus the expedite level on E-Submission: 2 HOUR $150.00, SAME DAY $75.00, 24 HOUR $25.00, ROUTINE $0.00.
 - Plus county fees where the form charges them (DOS-1338-f assumed name: corporations $100 per NYC county, $25 per other county).
-- BCL Tax on Shares is computed by the page; the engine can't know it before the form is filled. Until that is mapped, a BCL filing quotes the tax from the share answers at approval and stops if the page shows a different amount.
+- BCL Tax on Shares is computed by the page. The approval quotes $0, as DOS charged for 200 no-par shares on 2026-12-03 (owner's decision); a page that shows a tax stops the run before File Document, with the deposit left in the account.
 - No service fee is added for paying the draw-down account; the card fee, if Elavon adds one, is shown on its page and must be part of the approved total or the run stops.
 
 Open for the user: whether an existing balance counts toward the deposit (the direction says add the exact amount every time, so the engine does that), and which payment vault holds the card.

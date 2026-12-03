@@ -25,30 +25,22 @@ export interface FeeOptions {
   nyEntityType?: string;
   /** NJ formation: an LLC (default) or a for-profit corporation (DP). */
   njEntityType?: string;
-  /** NY business corporation share answers, from which its Tax on Shares is quoted. */
-  stockShares?: number;
-  stockParValueUsd?: number;
   /** NY copy request: how many documents are copied. */
   documentCount?: number;
 }
 
 /**
- * NY business corporation's Tax on Shares, quoted from the share answers by the rule in the fee
- * table (NY.formation.entityFees.business_corporation.taxOnShares): Tax Law s.180, 5 cents a share
- * without par value or 1/20 of 1% of total par value, at least $10 (decision 16). The DOS page
- * computes its own figure; the approval carries this quote and the payment page's fee check stops
- * the run when the page shows a different amount.
+ * NY business corporation's Tax on Shares, as the fee table prices it
+ * (NY.formation.entityFees.business_corporation.taxOnShares.amountUsd). The owner set it to $0 on
+ * 2026-12-03 from that day's live filing, where DOS showed and charged Tax on Shares $0.00 for 200
+ * shares without par value. The DOS page computes its own figure; the payment page's fee check
+ * stops the run before File Document when it shows a tax (par-value shares were not seen live).
  */
-export function nyTaxOnShares(shares: number, parUsd: number | undefined, table: FeeTable = loadFeeTable()): number {
+export function nyTaxOnShares(table: FeeTable = loadFeeTable()): number {
   const rule = ((table.NY?.formation as Record<string, any> | undefined)?.entityFees?.business_corporation?.taxOnShares) as
-    { parValueRate?: number; noParPerShareUsd?: number; minimumUsd?: number } | undefined;
-  if (!rule || typeof rule.parValueRate !== "number" || typeof rule.noParPerShareUsd !== "number") {
-    throw new FeeUnknownError("NY Tax on Shares has no rule in the fee table");
-  }
-  const raw = parUsd ? shares * parUsd * rule.parValueRate : shares * rule.noParPerShareUsd;
-  const tax = Math.round(raw * 100) / 100;
-  // The minimum applies to any shares at all, however small their par value.
-  return raw > 0 ? Math.max(tax, rule.minimumUsd ?? 0) : 0;
+    { amountUsd?: number } | undefined;
+  if (!rule || typeof rule.amountUsd !== "number") throw new FeeUnknownError("NY Tax on Shares has no amount in the fee table");
+  return rule.amountUsd;
 }
 
 /** Expected charges for a filing, or FeeUnknownError when the table has no entry yet. */
@@ -94,9 +86,9 @@ export function expectedFees(
   }
   if (nyEntity) {
     lines.push({ label: nyEntity.label, amountUsd: nyEntity.statutory });
-    if (opts.nyEntityType === "business_corporation" && opts.stockShares) {
-      const tax = nyTaxOnShares(opts.stockShares, opts.stockParValueUsd, table);
-      if (tax > 0) lines.push({ label: "Tax on Shares (quoted from the share answers; the state's page computes it)", amountUsd: tax });
+    if (opts.nyEntityType === "business_corporation") {
+      const tax = nyTaxOnShares(table);
+      if (tax > 0) lines.push({ label: "Tax on Shares", amountUsd: tax });
     }
   } else if (njEntity) lines.push({ label: njEntity.label, amountUsd: njEntity.statutory });
   else if (entry.statutory) lines.push({ label: entry.statutory.label, amountUsd: entry.statutory.amountUsd });

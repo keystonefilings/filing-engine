@@ -34,7 +34,7 @@ const entity = (base: string): Raw => ({ [`${base}.dosId`]: "1234567", [`${base}
 const signer = (base: string): Raw => ({ [`${base}.signer.name`]: "Dana Park", [`${base}.signer.capacity`]: "manager" });
 
 describe("front end forms added with V14", () => {
-  it("NY corporation with par-value shares: accepted, quoted $125 plus the tax on shares", () => {
+  it("NY corporation with par-value shares: accepted, quoted $125 with no tax on shares", () => {
     const req = engineRequest("ny-corp", {
       "formation.name.baseName": "Hudson Ledger", "formation.name.designator": "Inc.", "formation.county": "Kings",
       "formation.stockShares": "20000", "intake.portal.nyShareValue": "par", "formation.stockParValueUsd": "1", "formation.effectiveDate": "upon_filing",
@@ -43,7 +43,7 @@ describe("front end forms added with V14", () => {
     });
     expect(req.formation?.stockParValueUsd).toBe(1);
     expect(adapterFor(req)?.key).toBe("ny-formation");
-    expect(fees(req)).toBe(135);
+    expect(fees(req)).toBe(125);
   });
 
   it("NJ corporation: a for-profit corporation on the NJ formation adapter, $100 plus the portal fee", () => {

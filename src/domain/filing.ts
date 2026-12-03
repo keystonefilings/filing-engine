@@ -195,7 +195,8 @@ export const FormationDetails = z.object({
    *  business corporation's Certificate of Incorporation (BCL s.402). */
   nyEntityType: z.enum(["llc", "business_corporation"]).default("llc"),
   /** NY business corporation: par value per share in USD ("Share Value: Par Value"); omit for shares
-   *  without par value. The page computes the Tax On Shares from it (fees/table.ts nyTaxOnShares). */
+   *  without par value. The page computes the Tax On Shares from it; the approval quotes $0
+   *  (fees/table.ts nyTaxOnShares). */
   stockParValueUsd: z.number().positive().optional(),
   /** NJ formation on NJ Business Formation: an LLC's Certificate of Formation (default) or a domestic
    *  for-profit corporation's (DP) Certificate of Incorporation (docs/portal-maps/nj-business-formation.md). */

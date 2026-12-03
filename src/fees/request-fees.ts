@@ -24,8 +24,6 @@ export function feeOptionsFor(req: FilingRequest, tenant: TenantSettings, client
     floridaEntityType: req.formation?.floridaEntityType,
     nyEntityType: req.formation?.nyEntityType,
     njEntityType: req.formation?.njEntityType,
-    stockShares: req.formation?.stockShares,
-    stockParValueUsd: req.formation?.stockParValueUsd,
     documentCount: req.copyRequest?.documents.length,
   };
 }

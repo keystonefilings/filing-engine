@@ -151,8 +151,8 @@ describe("NY DOS formation (dry run)", () => {
     expect(screens).toContain("ny.bcl_filing");
     expect(screens).not.toContain("ny.filing");
 
-    // $125 + Tax on Shares: 200 shares without par value at 5 cents = $10 (Tax Law s.180, decision 16).
-    expect(valueOf(await domOf(run, "ny.replenish"), "deposit")).toBe("135.00");
+    // $125 and no Tax on Shares: DOS charged $0.00 for 200 shares without par value (live 2026-12-03).
+    expect(valueOf(await domOf(run, "ny.replenish"), "deposit")).toBe("125.00");
     const d = await domOf(run, "ny.bcl_filing");
     // Live 2026-12-03: the Name box opened empty and editable, so the approved name is typed as rendered.
     expect(valueOf(d, "corp-name")).toBe("Hudson Ledger INC.");
@@ -168,20 +168,19 @@ describe("NY DOS formation (dry run)", () => {
     expect(checked(await domOf(run, "ny.bcl_payment"), "auth")).toBe(false);
   });
 
-  it("files par-value shares: Par Value, its amount, and a deposit that covers the quoted tax on shares", async () => {
+  it("files par-value shares: Par Value and its amount, with no tax on shares quoted", async () => {
     const c = nyCorp();
     Object.assign(c.formation as Record<string, unknown>, { stockShares: 20000, stockParValueUsd: 1 });
     const run = await dryRun(c);
     expect(run.status).toBe("completed");
     expect(run.error).toContain('dry run stopped before "File Document"');
-    // $125 + Tax on Shares quoted at 1/20 of 1% of $20,000 total par value = $10.
-    expect(valueOf(await domOf(run, "ny.replenish"), "deposit")).toBe("135.00");
+    expect(valueOf(await domOf(run, "ny.replenish"), "deposit")).toBe("125.00");
     const d = await domOf(run, "ny.bcl_filing");
     expect(valueOf(d, "shares")).toBe("20000");
     expect(selected(d, "share-value", "PV")).toBe(true);
     expect(valueOf(d, "par")).toBe("1");
-    expect(run.steps.some((s) => /shares: 20000 at \$1 par; the form shows Tax On Shares \$0\.00; quoted \$10\.00/.test(s.note ?? ""))).toBe(true);
-    // The replica's payment page computes the same tax, so the page's TOTAL FEE matches the approval.
+    expect(run.steps.some((s) => /shares: 20000 at \$1 par; the form shows Tax On Shares \$0\.00; quoted \$0\.00/.test(s.note ?? ""))).toBe(true);
+    // The replica's payment page shows Tax on Shares $0.00, as the live page did, so its TOTAL FEE matches the approval.
     expect(run.steps.some((s) => s.screenKey === "ny.bcl_payment" && s.note === "fee check: ok")).toBe(true);
   });
 });
@@ -211,21 +210,17 @@ describe("NY business corporation requests", () => {
     expect(checkLiveFees(expectedFees("NY", "formation", { certificateOfStanding: true }), page).ok).toBe(true);
   });
 
-  it("quote the tax on par-value shares from the share answers, and a page that computes another amount stops the run", () => {
-    const corp = (stockShares: number, stockParValueUsd?: number) => expectedFees("NY", "formation", { nyEntityType: "business_corporation", stockShares, stockParValueUsd });
-    expect(nyTaxOnShares(200, undefined)).toBe(10); // no par value: 5 cents a share (decision 16)
-    expect(nyTaxOnShares(1000, undefined)).toBe(50);
-    expect(nyTaxOnShares(20, undefined)).toBe(10); // $1, raised to the $10 minimum
-    expect(corp(200).map((l) => l.amountUsd)).toEqual([125, 10]);
-    expect(nyTaxOnShares(20000, 1)).toBe(10); // 1/20 of 1% of $20,000
-    expect(corp(20000, 1).map((l) => l.amountUsd)).toEqual([125, 10]);
-    expect(corp(200, 0.001).map((l) => l.amountUsd)).toEqual([125, 10]); // a fraction of a cent, raised to the $10 minimum
-    expect(nyTaxOnShares(1_000_000, 1)).toBe(500); // 1/20 of 1% of $1,000,000
+  it("quote no tax on shares, as DOS charged on the live filing, and a page that shows a tax stops the run", () => {
+    const corp = expectedFees("NY", "formation", { nyEntityType: "business_corporation" });
+    expect(nyTaxOnShares()).toBe(0);
+    expect(corp.map((l) => l.amountUsd)).toEqual([125]);
     const page = (tax: number) => [{ label: "Certificate Filing Fee", amountUsd: 125 }, { label: "Tax on Shares", amountUsd: tax }, { label: "TOTAL FEE", amountUsd: 125 + tax }];
-    expect(checkLiveFees(corp(20000, 1), page(10)).ok).toBe(true);
-    const other = checkLiveFees(corp(20000, 1), page(12.5));
-    expect(other.ok).toBe(false);
-    expect(other.reason).toMatch(/expected fee lines not shown|differs from approved total/);
+    expect(checkLiveFees(corp, page(0)).ok).toBe(true);
+    const taxed = checkLiveFees(corp, page(10));
+    expect(taxed.ok).toBe(false);
+    expect(taxed.reason).toMatch(/differs from approved total/);
+    // The amount is the fee table's: a table without one prices nothing.
+    expect(() => nyTaxOnShares({ NY: { formation: { entityFees: { business_corporation: {} } } } } as never)).toThrow(/no amount in the fee table/);
   });
 });
 

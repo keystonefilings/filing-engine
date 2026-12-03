@@ -228,16 +228,21 @@ branch and the unavailable page).
   - After Submit the IRS submit intent stays open, so the filing goes to **reconciliation**: an EIN
     may or may not have been issued, and the IRS allows one EIN per responsible party per day.
 
-## Open for the owner
+## Decided after the walk
 
-- **Tax on shares (decision 16).**
-  - On 2026-11-26 the owner confirmed that New York charges the tax on shares: for 200 no-par
-    shares, $10, so $135 with no extras. The fee table quotes it.
+- **Tax on shares: $0, what DOS charged (owner, 2026-12-03).**
+  - On 2026-11-26 (decision 16) the owner had confirmed that New York charges the tax on shares
+    under Tax Law s.180: for 200 no-par shares, $10, so $135 with no extras. The fee table quoted it.
   - This live filing showed **Tax on Shares $0.00** and charged **$125 + $5 plain copy = $130**, and
     DOS filed it (Confirmation page and receipt).
-  - With the fee table as it stands, the engine would approve and deposit $140, then stop at Payment
-    Information on the fee check ($0.00 tax and $130 total shown), and leave $140 in the account.
-  - The fee table was not changed. Which evidence wins is the owner's call.
+  - The owner decided to go with what DOS charged. The fee table now quotes Tax on Shares $0, so this
+    filing would be approved and deposited at $130 and pass the fee check. The intake form's fee
+    note says so.
+  - Par-value shares have not been filed live. If the page ever shows a tax, the fee check stops the
+    run before File Document and the deposit stays in the account.
+
+## Open for the owner
+
 - **EIN before the state filing.**
   - Here the person filed the state filing after the IRS failed.
   - The engine's rule 4 stops the state run when the EIN sub-run fails. With the unavailable page
