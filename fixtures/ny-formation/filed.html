@@ -1,3 +1,22 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_reflect.js"></script><title>Filed (replica)</title></head><body><p>Replica of the NY Department of State On-Line Filing System for engine tests, laid out as docs/portal-maps/ny-dos-corporations.md (2026-11-24) describes it. Not affiliated with NY DOS.</p>
 <div>Department of State · Form a Corporation or Business ▸ Division of Corporations On-Line Filing System</div>
-<nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav><h1>Filing submitted</h1><p>This page is never reached in a dry run.</p></body></html>
+<nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav><h1 id="title">Certificate of Incorporation for a Domestic Business Corporation (For Profit) - Payment Information</h1>
+<div id="spinner" role="progressbar">Processing...</div>
+<div id="panel" hidden><h2>Confirmation page</h2><p>Your document has been submitted for filing.</p>
+<p>DOS ID : <span id="dos-id">9900001</span><br>Entity Name : <span id="entity"></span><br>File Number : 261203000017</p>
+<p>A filing acknowledgement will be emailed to you at the email address you provided. If you have any questions or if you do not receive your filing acknowledgement, please contact the Department of State at Corporations@dos.ny.gov .</p>
+<p><button type="button" onclick="location.href='home.html'">Return Home</button></p></div>
+<div id="err" role="alert" hidden>1 error has occurred: Insufficient funds in the drawdown account.</div>
+<script>
+// Live (2026-12-03): File Document greyed the page behind a spinner for about 14 seconds, then
+// opened "... - Confirmation". Never reached in a dry run; tests open it directly.
+// ?error=1 answers with the APEX error toast instead; ?name= overrides the entity shown.
+var q = new URLSearchParams(location.search);
+setTimeout(function () {
+  document.getElementById('spinner').hidden = true;
+  if (q.get('error')) { document.getElementById('err').hidden = false; return; }
+  document.getElementById('title').textContent = 'Certificate of Incorporation for a Domestic Business Corporation (For Profit) - Confirmation';
+  document.getElementById('entity').textContent = q.get('name') || sessionStorage.getItem('ny-name') || 'Hudson Ledger Inc.';
+  document.getElementById('panel').hidden = false;
+}, Number(q.get('delay') || 1500));
+</script></body></html>

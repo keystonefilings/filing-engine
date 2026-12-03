@@ -1,13 +1,16 @@
 import { readDownload } from "../../browser/harness.js";
 import type { ScreenStep, SiteAdapter, StepContext } from "../types.js";
 import type { ScreenIntents } from "../../resolver/types.js";
-import { IRS_ACTIVITY_CATEGORIES, IRS_SCREENS, IRS_START } from "./intents.js";
+import { IRS_ACTIVITY_CATEGORIES, IRS_OTHER_ACTIVITIES, IRS_SCREENS, IRS_START, IRS_UNAVAILABLE } from "./intents.js";
 import { stateName } from "../../domain/usStates.js";
+import { portalText } from "../../domain/portal-intake.js";
 
 /**
  * IRS EIN Assistant (sa.www4.irs.gov/applyein), domestic LLC route, built to the portal map
  * of 2026-11-24 (docs/portal-maps/irs-ein-online.md, walked to "Submit EIN Request") and the
- * owner-route walk of 2026-11-18 (docs/walks/ny-irs-2026-11-18.md).
+ * owner-route walk of 2026-11-18 (docs/walks/ny-irs-2026-11-18.md); domestic corporation route
+ * from the live walk of 2026-12-03 (docs/walks/ny-bcl-irs-corp-2026-12-03.md, also walked to
+ * "Submit EIN Request").
  *
  * Pages: (Before You Begin) -> Legal Structure -> Identity -> (designee) -> Addresses ->
  * Additional Details -> business activity -> Review & Submit -> EIN Assignment. Two pages build
@@ -18,6 +21,16 @@ import { stateName } from "../../domain/usStates.js";
  * irreversible click: a dry run stops there, a real run records a submit intent first and needs
  * an approval.
  *
+ * A corporation (a NY business corporation, an NJ for-profit or a Florida profit corporation)
+ * takes "Corporations" then "Corporation" on Legal Structure, with no member count; its Identity,
+ * Addresses and Additional Details pages word their questions for the corporation, add a
+ * "Care of" name and a closing month, and so have screens of their own.
+ *
+ * When the assistant is down it shows /applyein/serviceUnavailable ("... online is currently
+ * unavailable"), even inside its published hours (seen 2026-12-03 right after Submit EIN Request).
+ * Before the submit click that stops the run with nothing sent; after it, the open submit intent
+ * sends the filing to reconciliation, because the IRS may or may not have taken the application.
+ *
  * The SSN/ITIN goes only into the Identity field. Identity and Review are sensitive screens:
  * screenshots are masked and DOM snapshots stripped (browser/recorder.ts), and nothing here
  * notes or logs the number.
@@ -25,7 +38,9 @@ import { stateName } from "../../domain/usStates.js";
  * complete:false — dry runs only, until a supervised dry run on the live site (through Steel,
  * whose network the IRS serves) confirms the labels and how the pages reveal their questions.
  * Not mapped yet: the third-party designee branch, the separate mailing block, the address-
- * suggestion dialog, Other > Consulting's follow-ups, and the EIN Assignment / CP 575 screen.
+ * suggestion dialog, the other corporation types (S corporation, personal service corporation,
+ * REIT, RIC, settlement fund), the follow-ups after Other > anything but Service, and the EIN
+ * Assignment / CP 575 screen.
  */
 
 const CONTINUE = /^(continue|next)\b/i;
@@ -38,8 +53,14 @@ const REASON_LABEL = {
   purchased_business: "Purchased active business",
 } as const;
 const ROLE_LABEL = {
-  owner: "I am one of the owners, members, or the managing member of this LLC.",
-  third_party_designee: "I am a third party applying for an EIN on behalf of this LLC",
+  llc: {
+    owner: "I am one of the owners, members, or the managing member of this LLC.",
+    third_party_designee: "I am a third party applying for an EIN on behalf of this LLC",
+  },
+  corporation: {
+    owner: "I am the president, CEO, or other corporate officer who can legally bind the corporation.",
+    third_party_designee: "I am a third party applying for an EIN on behalf of this corporation",
+  },
 } as const;
 const NAME_SUFFIXES = new Set(["DDS", "MD", "PHD", "JR", "SR", "I", "II", "III", "IV", "V", "VI"]);
 
@@ -53,9 +74,21 @@ function einReq(ctx: StepContext) {
 }
 function entity(ctx: StepContext) {
   const f = ctx.filing.request.formation;
-  if (!f) throw new Error("the LLC's details (formation) are missing");
+  if (!f) throw new Error("the entity's details (formation) are missing");
   return f;
 }
+
+export type EinEntityKind = "llc" | "corporation";
+
+/** Which branch of the interview the entity takes: the IRS asks an LLC and a corporation different questions. */
+export function einEntityKind(f: { nyEntityType?: string; njEntityType?: string; floridaEntityType?: string }): EinEntityKind {
+  if (f.nyEntityType === "business_corporation" || f.njEntityType === "for_profit_corporation" || f.floridaEntityType === "profit_corporation") return "corporation";
+  if (f.floridaEntityType && f.floridaEntityType !== "llc") {
+    throw new Error("the IRS adapter maps the LLC and corporation routes only; the partnership branch is not walked yet");
+  }
+  return "llc";
+}
+const kindOf = (ctx: StepContext) => einEntityKind(entity(ctx));
 function responsibleParty(ctx: StepContext) {
   const r = einReq(ctx).responsibleParty;
   if (!r) throw new Error("the EIN responsible party is missing");
@@ -88,8 +121,34 @@ async function setMonth(set: StepContext["set"], key: string, month: number) {
 /** One page's questions, matched together so a revealed question never takes another's field. */
 const onePage = (base: ScreenIntents, ...parts: ScreenIntents[]): ScreenIntents => ({ ...base, intents: [base, ...parts].flatMap((p) => p.intents) });
 const LEGAL_STRUCTURE_PAGE = onePage(IRS_SCREENS.legalStructure, IRS_SCREENS.llcMembers, IRS_SCREENS.reason);
-/** Everything on Additional Details at load: the LLC and the five Yes/No questions. */
+const CORP_STRUCTURE_PAGE = onePage(IRS_SCREENS.legalStructure, IRS_SCREENS.corpType, IRS_SCREENS.reason);
+/** Everything on Additional Details at load: the entity and the five Yes/No questions. */
 const DETAILS_PAGE = onePage(IRS_SCREENS.details, IRS_SCREENS.regulatory);
+const CORP_DETAILS_PAGE = onePage(IRS_SCREENS.corpDetails, IRS_SCREENS.regulatory);
+const ACTIVITY_PAGE = onePage(IRS_SCREENS.activity, IRS_SCREENS.otherActivity);
+
+/** The assistant's "currently unavailable" page (IRS_UNAVAILABLE), by its address or its words. */
+export async function irsUnavailable(ctx: Pick<StepContext, "page">): Promise<boolean> {
+  if (/\/applyein\/serviceunavailable/i.test(ctx.page.url())) return true;
+  return IRS_UNAVAILABLE.test(await ctx.page.locator("body").innerText().catch(() => ""));
+}
+/** Before "Submit EIN Request": nothing was sent, so the filing can simply be run again later. */
+async function stopIfUnavailable(ctx: StepContext, where: string) {
+  if (await irsUnavailable(ctx)) {
+    throw new Error(`IRS EIN assistant is currently unavailable ("the system is experiencing technical difficulties", at ${where}); nothing was submitted, try again later`);
+  }
+}
+/** After "Submit EIN Request": the IRS may have taken the application without showing the EIN. */
+export const IRS_UNAVAILABLE_AFTER_SUBMIT =
+  "the IRS answered Submit EIN Request with its \"currently unavailable\" page and showed no EIN; it may or may not have taken the application, so check with the IRS before applying again (one EIN per responsible party per day)";
+/** Every page before the submit click checks, after its Continue, that the assistant did not go down. */
+const guarded = (s: ScreenStep): ScreenStep => ({
+  ...s,
+  async verify(ctx) {
+    await stopIfUnavailable(ctx, `after ${s.screen.title}`);
+    if (s.verify) await s.verify(ctx);
+  },
+});
 
 /**
  * Waits (bounded) for questions the page reveals after an answer, then returns the page
@@ -118,7 +177,7 @@ function startDate(ctx: StepContext): { month: number; year: number } {
   const f = entity(ctx);
   const iso = e.startDate ?? (f.effectiveDate === "specific" ? f.effectiveDateValue : undefined);
   if (iso) { const [y, m] = iso.split("-"); return { year: Number(y), month: Number(m) }; }
-  if (ctx.filing.request.type === "ein_only") throw new Error("an EIN-only filing needs the LLC start date (ein.startDate)");
+  if (ctx.filing.request.type === "ein_only") throw new Error("an EIN-only filing needs the entity's start date (ein.startDate)");
   const now = new Date();
   return { year: now.getFullYear(), month: now.getMonth() + 1 };
 }
@@ -126,6 +185,7 @@ function startDate(ctx: StepContext): { month: number; year: number } {
 const start: ScreenStep = {
   screen: IRS_START,
   async present(ctx) {
+    await stopIfUnavailable(ctx, "the start page");
     const begin = ctx.page.getByRole("button", { name: /begin application|apply online now/i })
       .or(ctx.page.getByRole("link", { name: /begin application|apply online now/i }));
     return (await begin.count()) > 0;
@@ -139,8 +199,17 @@ const legalStructure: ScreenStep = {
   async fill(ctx) {
     const f = entity(ctx);
     const e = einReq(ctx);
-    if (f.floridaEntityType && f.floridaEntityType !== "llc") {
-      throw new Error("the IRS adapter maps the LLC route only; corporation and partnership branches are not walked yet");
+    if (kindOf(ctx) === "corporation") {
+      // Live 2026-12-03: "You have chosen Corporations", the type of corporation, an inline box
+      // confirming it, then the reason; no member count or state.
+      await ctx.set("legalStructure", "Corporations");
+      await acknowledgeInfo(ctx);
+      const type = await whenShown(ctx, CORP_STRUCTURE_PAGE, ["corpType"], "choosing Corporations");
+      await type.set("corpType", "Corporation");
+      await acknowledgeInfo(ctx);
+      const why = await whenShown(ctx, CORP_STRUCTURE_PAGE, ["reason"], "choosing Corporation");
+      await why.set("reason", REASON_LABEL[e.reason]);
+      return;
     }
     await ctx.set("legalStructure", "Limited Liability Company (LLC)");
     await acknowledgeInfo(ctx);
@@ -157,22 +226,26 @@ const legalStructure: ScreenStep = {
   async advance(ctx) { await ctx.clickButton(CONTINUE); },
 };
 
-const identity: ScreenStep = {
-  screen: IRS_SCREENS.identity,
-  sensitive: true,
-  async fill(ctx) {
-    const r = responsibleParty(ctx);
-    const n = splitPersonName(r.name);
-    await ctx.set("rpFirstName", n.first);
-    if (n.middle) await ctx.set("rpMiddle", n.middle);
-    await ctx.set("rpLastName", n.last);
-    if (n.suffix) await ctx.set("rpSuffix", n.suffix);
-    await ctx.set("rpSsn", digits(r.ssn));
-    await ctx.set("applicantRole", ROLE_LABEL[einReq(ctx).applicantRole]);
-    await ctx.note("responsible party entered (SSN/ITIN masked)");
-  },
-  async advance(ctx) { await ctx.clickButton(CONTINUE); },
-};
+/** Identity: the same person fields for both; the role answers name the LLC or the corporation. */
+function identityStep(kind: EinEntityKind): ScreenStep {
+  return {
+    screen: kind === "corporation" ? IRS_SCREENS.corpIdentity : IRS_SCREENS.identity,
+    sensitive: true,
+    async present(ctx) { return kindOf(ctx) === kind; },
+    async fill(ctx) {
+      const r = responsibleParty(ctx);
+      const n = splitPersonName(r.name);
+      await ctx.set("rpFirstName", n.first);
+      if (n.middle) await ctx.set("rpMiddle", n.middle);
+      await ctx.set("rpLastName", n.last);
+      if (n.suffix) await ctx.set("rpSuffix", n.suffix);
+      await ctx.set("rpSsn", digits(r.ssn));
+      await ctx.set("applicantRole", ROLE_LABEL[kind][einReq(ctx).applicantRole]);
+      await ctx.note("responsible party entered (SSN/ITIN masked)");
+    },
+    async advance(ctx) { await ctx.clickButton(CONTINUE); },
+  };
+}
 
 const designee: ScreenStep = {
   screen: IRS_SCREENS.designee,
@@ -201,85 +274,104 @@ const designee: ScreenStep = {
   async advance(ctx) { await ctx.clickButton(CONTINUE); },
 };
 
-const address: ScreenStep = {
-  screen: IRS_SCREENS.address,
-  async fill(ctx) {
-    const f = entity(ctx);
-    const e = einReq(ctx);
-    const a = f.mainBusinessAddress;
-    if (!a) throw new Error("the EIN interview needs the LLC's physical address (formation.mainBusinessAddress)");
-    await ctx.set("street", [a.street1, a.street2].filter(Boolean).join(" "));
-    await ctx.set("city", a.city);
-    await setState(ctx.set, "state", a.state);
-    await ctx.set("zip", a.zip.slice(0, 5));
-    await ctx.set("phone", digits(e.responsibleParty?.phone ?? ctx.filing.request.contact.phone).slice(-10));
-    const mail = e.mailingAddress;
-    await ctx.set("hasMailing", yesNo(!!mail));
-    if (mail) {
-      // The mailing fields appear on the same screen after "Yes". Match both sets together so
-      // identical labels ("City", "State") resolve physical-first, mailing-second.
-      const both = await ctx.resolve({ ...IRS_SCREENS.address, intents: [...IRS_SCREENS.address.intents, ...IRS_SCREENS.mailing.intents] });
-      await both.set("mailStreet", [mail.street1, mail.street2].filter(Boolean).join(" "));
-      await both.set("mailCity", mail.city);
-      await setState(both.set, "mailState", mail.state);
-      await both.set("mailZip", mail.zip.slice(0, 5));
-      await both.set("mailCountry", "United States");
-    }
-  },
-  async advance(ctx) { await ctx.clickButton(CONTINUE); },
-  async verify(ctx) {
-    // The IRS may offer a corrected address. Keep the entered one and note it for the approval record.
-    const keep = ctx.page.getByRole("button", { name: /use (the )?address (i|you) entered|keep (my|the) address/i });
-    if (await keep.count()) {
-      await ctx.note("IRS suggested an address correction; kept the entered address");
-      await ctx.actAndSettle(() => keep.first().click());
-    }
-  },
-};
+function addressStep(kind: EinEntityKind): ScreenStep {
+  const screen = kind === "corporation" ? IRS_SCREENS.corpAddress : IRS_SCREENS.address;
+  return {
+    screen,
+    async present(ctx) { return kindOf(ctx) === kind; },
+    async fill(ctx) {
+      const f = entity(ctx);
+      const e = einReq(ctx);
+      const a = f.mainBusinessAddress;
+      if (!a) throw new Error("the EIN interview needs the entity's physical address (formation.mainBusinessAddress)");
+      await ctx.set("street", [a.street1, a.street2].filter(Boolean).join(" "));
+      await ctx.set("city", a.city);
+      await setState(ctx.set, "state", a.state);
+      await ctx.set("zip", a.zip.slice(0, 5));
+      await ctx.set("phone", digits(e.responsibleParty?.phone ?? ctx.filing.request.contact.phone).slice(-10));
+      if (e.careOfName) {
+        // The corporation's page asks for a "Care of" name (left empty on the live walk).
+        if (ctx.field("careOf")) await ctx.set("careOf", irsName(e.careOfName));
+        else await ctx.note("the Addresses page has no \"Care of\" box; the care-of name was not entered");
+      }
+      const mail = e.mailingAddress;
+      await ctx.set("hasMailing", yesNo(!!mail));
+      if (mail) {
+        // The mailing fields appear on the same screen after "Yes". Match both sets together so
+        // identical labels ("City", "State") resolve physical-first, mailing-second.
+        const both = await ctx.resolve({ ...screen, intents: [...screen.intents, ...IRS_SCREENS.mailing.intents] });
+        await both.set("mailStreet", [mail.street1, mail.street2].filter(Boolean).join(" "));
+        await both.set("mailCity", mail.city);
+        await setState(both.set, "mailState", mail.state);
+        await both.set("mailZip", mail.zip.slice(0, 5));
+        await both.set("mailCountry", "United States");
+      }
+    },
+    async advance(ctx) { await ctx.clickButton(CONTINUE); },
+    async verify(ctx) {
+      // The IRS may offer a corrected address. Keep the entered one and note it for the approval record.
+      const keep = ctx.page.getByRole("button", { name: /use (the )?address (i|you) entered|keep (my|the) address/i });
+      if (await keep.count()) {
+        await ctx.note("IRS suggested an address correction; kept the entered address");
+        await ctx.actAndSettle(() => keep.first().click());
+      }
+    },
+  };
+}
 
-const details: ScreenStep = {
-  screen: DETAILS_PAGE,
-  async fill(ctx) {
-    const f = entity(ctx);
-    const e = einReq(ctx);
-    await ctx.set("legalName", irsName(`${f.name.baseName} ${f.name.designator}`));
-    if (e.tradeName) await ctx.set("tradeName", irsName(e.tradeName));
-    const county = e.county ?? f.county;
-    if (!county) throw new Error("the EIN interview needs the LLC's physical county (ein.county)");
-    await ctx.set("county", county);
-    const physical = e.physicalState ?? f.mainBusinessAddress?.state;
-    if (physical) await setState(ctx.set, "physicalStateDetail", physical);
-    if (!e.formationState) throw new Error("the EIN interview needs the formation state (ein.formationState)");
-    await setState(ctx.set, "formationState", e.formationState);
-    const sd = startDate(ctx);
-    await setMonth(ctx.set, "startMonth", sd.month);
-    await ctx.set("startYear", String(sd.year));
+function detailsStep(kind: EinEntityKind): ScreenStep {
+  const page = kind === "corporation" ? CORP_DETAILS_PAGE : DETAILS_PAGE;
+  return {
+    screen: page,
+    async present(ctx) { return kindOf(ctx) === kind; },
+    async fill(ctx) {
+      const f = entity(ctx);
+      const e = einReq(ctx);
+      // "." is not allowed: "Hudson Ledger Inc." goes in as "Hudson Ledger Inc".
+      const legalName = irsName(`${f.name.baseName} ${f.name.designator}`);
+      if (kind === "corporation" && /\b(P?LLC|LC)$/i.test(legalName)) {
+        throw new Error(`the IRS does not take a corporation's legal name ending in LLC, PLLC or LC ("${legalName}")`);
+      }
+      await ctx.set("legalName", legalName);
+      if (e.tradeName) await ctx.set("tradeName", irsName(e.tradeName));
+      const county = e.county ?? f.county;
+      if (!county) throw new Error("the EIN interview needs the entity's physical county (ein.county)");
+      await ctx.set("county", county);
+      const physical = e.physicalState ?? f.mainBusinessAddress?.state;
+      if (physical) await setState(ctx.set, "physicalStateDetail", physical);
+      if (!e.formationState) throw new Error("the EIN interview needs the formation state (ein.formationState)");
+      await setState(ctx.set, "formationState", e.formationState);
+      const sd = startDate(ctx);
+      await setMonth(ctx.set, "startMonth", sd.month);
+      await ctx.set("startYear", String(sd.year));
+      if (kind === "corporation") await setMonth(ctx.set, "closingMonth", e.closingMonth);
 
-    // "Tell us more about the LLC": five Yes/No questions on the same page.
-    const r = e.regulated;
-    if (!r) throw new Error("the four regulated-activity answers are required (ein.regulated)");
-    const emp = e.employees;
-    if (!emp) throw new Error("the W-2 employees answer is required (ein.employees)");
-    await ctx.set("highwayVehicle", yesNo(r.highwayVehicle));
-    await ctx.set("wagering", yesNo(r.wagering));
-    await ctx.set("form720", yesNo(r.form720));
-    await ctx.set("atf", yesNo(r.alcoholTobaccoFirearms));
-    await ctx.set("expectsEmployees", yesNo(emp.expected));
-    if (!emp.expected) return;
+      // "Tell us more about the LLC" (or the Corporation): five Yes/No questions on the same page.
+      const r = e.regulated;
+      if (!r) throw new Error("the four regulated-activity answers are required (ein.regulated)");
+      const emp = e.employees;
+      if (!emp) throw new Error("the W-2 employees answer is required (ein.employees)");
+      await ctx.set("highwayVehicle", yesNo(r.highwayVehicle));
+      await ctx.set("wagering", yesNo(r.wagering));
+      await ctx.set("form720", yesNo(r.form720));
+      await ctx.set("atf", yesNo(r.alcoholTobaccoFirearms));
+      await ctx.set("expectsEmployees", yesNo(emp.expected));
+      if (!emp.expected) return;
 
-    // Yes opens "Describe your employees" on the same page.
-    if (!emp.firstWages) throw new Error("employees expected: the first wages month is required (ein.employees.firstWages)");
-    if (emp.lowAnnualLiability === undefined) throw new Error("employees expected: the $1,000-or-less liability answer is required (ein.employees.lowAnnualLiability)");
-    const s2 = await whenShown(ctx, onePage(DETAILS_PAGE, IRS_SCREENS.employees), ["firstWagesMonth", "firstWagesYear", "lowLiability"], "Yes to W-2 employees");
-    const [y, m] = emp.firstWages.split("-");
-    await setMonth(s2.set, "firstWagesMonth", Number(m));
-    await s2.set("firstWagesYear", y!);
-    if (emp.agriculturalCount !== undefined) await s2.set("agriculturalCount", String(emp.agriculturalCount));
-    if (emp.otherCount !== undefined) await s2.set("otherCount", String(emp.otherCount));
-    await s2.set("lowLiability", yesNo(emp.lowAnnualLiability));
-  },
-  async advance(ctx) { await ctx.clickButton(CONTINUE); },
-};
+      // Yes opens "Describe your employees" on the same page.
+      if (!emp.firstWages) throw new Error("employees expected: the first wages month is required (ein.employees.firstWages)");
+      if (emp.lowAnnualLiability === undefined) throw new Error("employees expected: the $1,000-or-less liability answer is required (ein.employees.lowAnnualLiability)");
+      const s2 = await whenShown(ctx, onePage(page, IRS_SCREENS.employees), ["firstWagesMonth", "firstWagesYear", "lowLiability"], "Yes to W-2 employees");
+      const [y, m] = emp.firstWages.split("-");
+      await setMonth(s2.set, "firstWagesMonth", Number(m));
+      await s2.set("firstWagesYear", y!);
+      if (emp.agriculturalCount !== undefined) await s2.set("agriculturalCount", String(emp.agriculturalCount));
+      if (emp.otherCount !== undefined) await s2.set("otherCount", String(emp.otherCount));
+      await s2.set("lowLiability", yesNo(emp.lowAnnualLiability));
+    },
+    async advance(ctx) { await ctx.clickButton(CONTINUE); },
+  };
+}
 
 const activity: ScreenStep = {
   screen: IRS_SCREENS.activity,
@@ -289,9 +381,28 @@ const activity: ScreenStep = {
     const category = IRS_ACTIVITY_CATEGORIES.find((c) => c.toLowerCase() === a.category.toLowerCase());
     if (!category) throw new Error(`"${a.category}" is not one of the IRS activity categories (${IRS_ACTIVITY_CATEGORIES.join(", ")})`);
     await ctx.set("activityCategory", category);
+    if (category === "Other") {
+      // Live 2026-12-03: "Tell us more about your Other activities", then a question per answer.
+      const other = a.otherActivity ?? portalText(ctx.filing.request, "irsOtherActivity");
+      const pick = IRS_OTHER_ACTIVITIES.find((o) => o.toLowerCase() === other?.toLowerCase());
+      if (!pick) throw new Error(`"Other" asks for the primary activity next (ein.businessActivity.otherActivity: ${IRS_OTHER_ACTIVITIES.join(", ")})`);
+      const s = await whenShown(ctx, ACTIVITY_PAGE, ["otherActivity"], "choosing Other");
+      await s.set("otherActivity", pick);
+      if (pick !== "Service") throw new Error(`the questions after Other > ${pick} are not walked yet; only Other > Service is mapped`);
+      if (!a.detail) throw new Error("Other > Service asks for the primary service provided (ein.businessActivity.detail)");
+      const s2 = await whenShown(ctx, ACTIVITY_PAGE, ["primaryService"], "choosing Service");
+      await s2.set("primaryService", a.detail);
+      return;
+    }
     if (a.detail) {
-      const s = await ctx.resolve(IRS_SCREENS.activity); // the follow-up appears after the category
-      await s.set("activityDetail", a.detail);
+      // The follow-up appears a moment after the category (when the category has one).
+      let s = await ctx.resolve(IRS_SCREENS.activity);
+      for (let waited = 0; !s.field("activityDetail")?.visible && waited < 5_000; waited += 500) {
+        await ctx.page.waitForTimeout(500);
+        s = await ctx.resolve(IRS_SCREENS.activity);
+      }
+      if (s.field("activityDetail")?.visible) await s.set("activityDetail", a.detail);
+      else await ctx.note(`no follow-up question appeared after ${category}; the activity detail was not entered`);
     }
   },
   async advance(ctx) { await ctx.clickButton(CONTINUE); },
@@ -310,6 +421,10 @@ const review: ScreenStep = {
   async advance(ctx) {
     await ctx.submit("Submit EIN Request", () => ctx.clickButton(/submit ein request/i));
   },
+  async verify(ctx) {
+    // Past the click: the submit intent is open, so this sends the filing to reconciliation.
+    if (await irsUnavailable(ctx)) throw new Error(IRS_UNAVAILABLE_AFTER_SUBMIT);
+  },
 };
 
 const assignment: ScreenStep = {
@@ -317,7 +432,7 @@ const assignment: ScreenStep = {
   async fill(ctx) {
     const text = await ctx.page.locator("body").innerText();
     const m = /\b(\d{2}-\d{7})\b/.exec(text);
-    if (!m) throw new Error("EIN not found on the IRS assignment page");
+    if (!m) throw new Error(IRS_UNAVAILABLE.test(text) ? IRS_UNAVAILABLE_AFTER_SUBMIT : "EIN not found on the IRS assignment page");
     ctx.values.ein = m[1]!;
     await ctx.note("EIN assigned");
   },
@@ -331,9 +446,21 @@ export const irsEinAdapter: SiteAdapter = {
   entryUrl: () => process.env.IRS_EIN_URL ?? "https://sa.www4.irs.gov/applyein/",
   profileKey: () => null, // always a fresh context
   credentialKey: () => null,
-  steps: [start, legalStructure, identity, designee, address, details, activity, review, assignment],
+  steps: [
+    start,
+    ...[
+      legalStructure,
+      identityStep("llc"), identityStep("corporation"),
+      designee,
+      addressStep("llc"), addressStep("corporation"),
+      detailsStep("llc"), detailsStep("corporation"),
+      activity,
+    ].map(guarded),
+    review, assignment,
+  ],
   async confirmSubmission(ctx) {
     // Evidence is the EIN printed on the assignment page itself, not a value carried in memory.
+    if (await irsUnavailable(ctx)) return null;
     const m = /\b(\d{2}-\d{7})\b/.exec(await ctx.page.locator("body").innerText());
     return m ? { reference: m[1]!, detail: "EIN shown on the IRS assignment page" } : null;
   },

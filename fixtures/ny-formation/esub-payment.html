@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_records.js"></script><title>E-Submission Payment (replica)</title>
+<script>
+// The live page of 2026-12-03: a Filing Summary (entity, filing type, the uploaded file's name and the
+// fee lines from Filing Information), then the draw-down account and its balance ("$.00" when empty).
+function rows() { try { return JSON.parse(sessionStorage.getItem("esub-lines")) || []; } catch (e) { return []; } }
+function summary() {
+  var id = sessionStorage.getItem("esub-entity"), r = NYR.RECORDS[id] || {};
+  var lines = rows(), total = lines.reduce(function (s, l) { return s + l[1]; }, 0);
+  document.write("<p>Business Type: " + (sessionStorage.getItem("esub-type") || "") + "</p><p>Filing Type: " + (sessionStorage.getItem("esub-filing") || "") + "</p>"
+    + "<p>Entity Name: " + (r.name || sessionStorage.getItem("esub-name") || "") + "</p><p>File Name: " + (sessionStorage.getItem("esub-file") || "") + "</p>"
+    + '<table id="fees">' + lines.map(function (l) { return "<tr><td>" + l[0] + "</td><td>$" + l[1].toFixed(2) + "</td></tr>"; }).join("")
+    + "<tr><td>Total Fees:</td><td>$" + total.toFixed(2) + "</td></tr></table>");
+}
+</script></head><body><script>NYR.chrome()</script>
+<p>E-Submission Filing Selection \ Proposed Entity Name \ Filing Information \</p>
+<h1>Payment</h1>
+<h2>Filing Summary</h2>
+<script>summary()</script>
+<h2>Payment</h2>
+<p><label for="dd">*Drawdown Account</label> <select id="dd"><option value="">--Select One--</option><option value="F12" selected>KEYSTONE FILINGS LLC - F12</option></select></p>
+<p>Balance: $.00</p>
+<h2>Payment Authorization</h2>
+<p>Please check the box below to authorize payment:</p>
+<p><label><input type="checkbox" id="auth"> By checking this box I authorize the total fee listed above to be charged to my credit card or drawdown account.</label></p>
+<p>Refund Policy: The Department of State does not refund fees collected for filed documents or completed services.</p>
+<p><button type="button" onclick="history.back()">&lt; Go Back</button> <button type="button" onclick="location.reload()">Reset</button> <button type="button" onclick="if (document.getElementById('auth').checked) location.href = 'esub-results.html'">Submit</button></p>
+</body></html>

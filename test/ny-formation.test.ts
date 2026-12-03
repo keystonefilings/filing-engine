@@ -8,6 +8,9 @@ import { DriftReviewService } from "../src/drift-review/service.js";
 import { validateFiling, hasErrors } from "../src/domain/validation.js";
 import { FilingRequest } from "../src/domain/filing.js";
 import { expectedFees, checkLiveFees, nyTaxOnShares } from "../src/fees/table.js";
+import { confirmNyFiling, readNyFilingConfirmation } from "../src/adapters/ny-dos/common.js";
+import { nyFormationAdapter } from "../src/adapters/ny-formation/adapter.js";
+import type { StepContext } from "../src/adapters/types.js";
 import { MemoryStore } from "../src/store/memory.js";
 import type { RunRecord } from "../src/store/types.js";
 
@@ -151,7 +154,9 @@ describe("NY DOS formation (dry run)", () => {
     // $125 + Tax on Shares: 200 shares without par value at 5 cents = $10 (Tax Law s.180, decision 16).
     expect(valueOf(await domOf(run, "ny.replenish"), "deposit")).toBe("135.00");
     const d = await domOf(run, "ny.bcl_filing");
-    expect(valueOf(d, "corp-name")).toBe("HUDSON LEDGER INC.");
+    // Live 2026-12-03: the Name box opened empty and editable, so the approved name is typed as rendered.
+    expect(valueOf(d, "corp-name")).toBe("Hudson Ledger INC.");
+    expect(run.steps.some((s) => s.note === "the form's Name box was empty; typed the approved name")).toBe(true);
     expect(valueOf(d, "shares")).toBe("200");
     expect(selected(d, "share-value", "NPV")).toBe(true);
     expect(selected(d, "sop-company", "CORPORATION SERVICE COMPANY")).toBe(true);
@@ -221,5 +226,54 @@ describe("NY business corporation requests", () => {
     const other = checkLiveFees(corp(20000, 1), page(12.5));
     expect(other.ok).toBe(false);
     expect(other.reason).toMatch(/expected fee lines not shown|differs from approved total/);
+  });
+});
+
+describe("NY DOS Confirmation page (Screen F2, live filing of 2026-12-03)", () => {
+  // As the live page read after File Document (names and numbers replaced).
+  const live = [
+    "Certificate of Incorporation for a Domestic Business Corporation (For Profit) - Confirmation",
+    "Confirmation page", "Your document has been submitted for filing.",
+    "DOS ID : 9900001", "Entity Name : Hudson Ledger Inc.", "File Number : 261203000017",
+    "A filing acknowledgement will be emailed to you at the email address you provided. If you have any questions or if you do not receive your filing acknowledgement, please contact the Department of State at Corporations@dos.ny.gov .",
+    "Return Home",
+  ].join("\n");
+
+  it("reads the DOS ID and file number, matching the approved name with or without the period", () => {
+    const want = {
+      reference: "9900001",
+      detail: "NY DOS confirmation: DOS ID 9900001, file number 261203000017, entity Hudson Ledger Inc.; the filing receipt is emailed to the account's distribution address",
+    };
+    expect(readNyFilingConfirmation(live, "HUDSON LEDGER INC.")).toEqual(want);
+    expect(readNyFilingConfirmation(live, "Hudson Ledger Inc")).toEqual(want);
+    expect(readNyFilingConfirmation(live)).toEqual(want);
+  });
+
+  it("is no evidence for another entity, or without the success line or the DOS ID", () => {
+    expect(readNyFilingConfirmation(live, "Hudson Harbor Inc.")).toBeNull();
+    expect(readNyFilingConfirmation(live.replace("Your document has been submitted for filing.", ""), "Hudson Ledger Inc.")).toBeNull();
+    expect(readNyFilingConfirmation(live.replace("DOS ID : 9900001", ""), "Hudson Ledger Inc.")).toBeNull();
+  });
+
+  it("waits out the spinner for the page, and throws what DOS answered instead", async () => {
+    const context = await harness.ephemeralContext("NY");
+    try {
+      const page = await context.newPage();
+      const ctx = { page } as unknown as StepContext;
+      await page.goto(`${fx.url}/ny-formation/filed.html?delay=1500&name=Hudson%20Ledger%20Inc.`);
+      expect((await confirmNyFiling(ctx, "HUDSON LEDGER INC.", 10_000))?.reference).toBe("9900001");
+      await page.goto(`${fx.url}/ny-formation/filed.html?delay=300&name=Other%20Name%20Inc.`);
+      expect(await confirmNyFiling(ctx, "HUDSON LEDGER INC.", 10_000)).toBeNull();
+      await page.goto(`${fx.url}/ny-formation/filed.html?delay=300&error=1`);
+      await expect(confirmNyFiling(ctx, "HUDSON LEDGER INC.", 10_000)).rejects.toThrow(/NY DOS answered File Document without a confirmation: "1 error has occurred: Insufficient funds/);
+    } finally {
+      await harness.closeContext(context);
+    }
+  });
+
+  it("is wired into the formation adapter, which still dry-runs only until the live deposit is built", () => {
+    expect(nyFormationAdapter.confirmSubmission).toBeTypeOf("function");
+    expect(nyFormationAdapter.collectArtifacts).toBeTypeOf("function");
+    expect(nyFormationAdapter.complete).toBe(false);
   });
 });

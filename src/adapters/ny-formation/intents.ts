@@ -9,7 +9,8 @@ import { NY_REPLENISH } from "../ny-dos/common.js";
  *
  * A run: Replenish DD Account (Screen M, the prepay deposit) -> Home (Screen A) -> filing
  * selection (B) -> Proposed Entity Name (C) -> the one long form (D1 business corporation, D2
- * LLC) -> Review (E) -> Payment Information (F, File Document = FINAL).
+ * LLC) -> Review (E; titled "- Preview" on the live site) -> Payment Information (F, File Document =
+ * FINAL) -> Confirmation (F2: DOS ID and file number, seen on the live filing of 2026-12-03).
  *
  * The long forms repeat labels per section ("Address", "City", "State", "Postal Code" under
  * Service of Process, Registered Agent, Organizer/Incorporator and Filer; "Check if applicable"
@@ -64,7 +65,7 @@ export const NY_SCREENS = {
     title: "Articles of Organization",
     intents: [
       { key: "openingStatement", labels: ["Include following statement", "THE UNDERSIGNED, being a natural person"], kinds: ["checkbox"], required: false, note: "natural-person organizer only" },
-      { key: "llcName", labels: ["Name"], kinds: ["text"], required: true, section: "LLC Name", note: "read-only, prefilled from Screen C: read back, never typed" },
+      { key: "llcName", labels: ["Name"], kinds: ["text"], required: true, section: "LLC Name", note: "prefilled from Screen C and read back; typed only if the box is empty (as the corporation form was on 2026-12-03)" },
       { key: "englishTranslation", labels: ["English Translation"], kinds: ["text"], required: false, section: "LLC Name" },
       { key: "purposes", labels: ["Check if applicable", "Purposes"], kinds: ["checkbox"], required: false, section: "Purposes" },
       { key: "county", labels: ["County"], kinds: ["select"], required: true, section: "County", note: "independent of every address record" },
@@ -94,7 +95,7 @@ export const NY_SCREENS = {
     title: "Certificate of Incorporation",
     intents: [
       { key: "openingStatement", labels: ["Include following statement", "I, the undersigned, a natural person"], kinds: ["checkbox"], required: false },
-      { key: "corpName", labels: ["Name"], kinds: ["text"], required: true, section: "Corporation Name", note: "read-only, prefilled from Screen C" },
+      { key: "corpName", labels: ["Name"], kinds: ["text"], required: true, section: "Corporation Name", note: "carried from Screen C on the 2026-11-24 recording; empty and editable on the live filing of 2026-12-03, so typed when empty" },
       { key: "englishTranslation", labels: ["English Translation"], kinds: ["text"], required: false, section: "Corporation Name" },
       { key: "county", labels: ["County"], kinds: ["select"], required: true, section: "County" },
       { key: "shareCount", labels: ["Number of Shares"], kinds: ["text", "number"], required: true, section: "Shares" },
@@ -121,7 +122,7 @@ export const NY_SCREENS = {
     ],
     knownUnused: FORM_BUTTONS,
   },
-  /** Screen E: rendered preview; Continue. */
+  /** Screen E: rendered preview ("... - Preview", /efiling/5); Continue. */
   review: { screenKey: "ny.review", title: "Review", intents: [], knownUnused: ["Print Preview", "Go Back"] },
   /** Screen F: Payment Information; File Document is the FINAL button. */
   payment: {
@@ -129,7 +130,7 @@ export const NY_SCREENS = {
     title: "Payment Information",
     intents: [
       { key: "customerReference", labels: ["Customer Reference Number"], kinds: ["text"], required: false },
-      { key: "fein", labels: ["FEIN"], kinds: ["text"], required: false, note: "of the entity being formed, when one exists" },
+      { key: "fein", labels: ["FEIN", "Federal Employee Identification Number"], kinds: ["text"], required: false, note: "of the entity being formed, when one exists; greyed out (disabled) on both recordings, so skipped when disabled" },
       { key: "plainCopy", labels: ["Plain Copy"], kinds: ["checkbox"], required: false },
       { key: "certifiedCopy", labels: ["Certified Copy"], kinds: ["checkbox"], required: false },
       { key: "certificateOfExistence", labels: ["Certificate of Existence"], kinds: ["checkbox"], required: false },
@@ -151,7 +152,7 @@ export const NY_SCREENS = {
  */
 export const NY_BCL_PAYMENT: ScreenIntents = {
   ...NY_SCREENS.payment, screenKey: "ny.bcl_payment", title: "Payment Information (business corporation)",
-  dynamicPrices: ["^tax on shares", "^total fee"],
+  dynamicPrices: ["^tax on shares", "^total fee", "balance"],
 };
 
 /**
@@ -178,11 +179,13 @@ export const NY_ESUBMISSION_SCREENS = {
     screenKey: "ny.esub.filing_information",
     title: "Filing Information",
     intents: [
-      { key: "submitterName", labels: ["Submitter Name", "Submitter"], kinds: ["text"], required: true, note: "R/D from the service-company profile" },
-      { key: "submitterAddress1", labels: ["Address Line 1", "Address"], kinds: ["text"], required: true, note: "R/D profile" },
-      { key: "submitterCity", labels: ["City"], kinds: ["text"], required: true },
-      { key: "submitterState", labels: ["State"], kinds: ["select", "text"], required: true },
-      { key: "submitterZip", labels: ["Postal", "Zip", "Zip Code"], kinds: ["text"], required: true },
+      // "Submitter Name and Address" is display text from the profile on the live page (2026-12-03),
+      // not boxes; kept optional in case an account shows them editable.
+      { key: "submitterName", labels: ["Submitter Name", "Submitter"], kinds: ["text"], required: false, note: "display only, from the service-company profile" },
+      { key: "submitterAddress1", labels: ["Address Line 1", "Address"], kinds: ["text"], required: false, note: "display only" },
+      { key: "submitterCity", labels: ["City"], kinds: ["text"], required: false, note: "display only" },
+      { key: "submitterState", labels: ["State"], kinds: ["select", "text"], required: false, note: "display only" },
+      { key: "submitterZip", labels: ["Postal Code", "Postal", "Zip", "Zip Code"], kinds: ["text"], required: false, note: "display only" },
       { key: "submitterAddress2", labels: ["Address Line 2"], kinds: ["text"], required: false },
       { key: "email", labels: ["Email Address", "Email"], kinds: ["email", "text"], required: true, note: "prefilled, editable" },
       { key: "ccEmail", labels: ["CC Email Address", "CC Email"], kinds: ["email", "text"], required: false },
@@ -192,7 +195,13 @@ export const NY_ESUBMISSION_SCREENS = {
       { key: "plainCopy", labels: ["Plain Copy"], kinds: ["checkbox"], required: false, note: "+$5" },
       { key: "certifiedCopy", labels: ["Certified Copy"], kinds: ["checkbox"], required: false, note: "+$10" },
       { key: "statusCertificate", labels: ["Certificate of Status", "Status Short-Form", "Short-Form"], kinds: ["checkbox"], required: false, note: "+$25" },
+      // "Counties and Boroughs" (live 2026-12-03): a corporation's assumed name pays per county; each box shows its "Fee:" once typed.
+      { key: "countiesOutsideNyc", labels: ["Number of Counties"], kinds: ["text", "number"], required: false, note: "$25 each for a corporation" },
+      { key: "countiesInNyc", labels: ["Number of Counties Within City of New York"], kinds: ["text", "number"], required: false, note: "$100 each for a corporation" },
     ],
+    // The fee lines (county fees, filing fee, expedite, copies, total) follow the form and the
+    // request; the payment page's fee check covers them.
+    dynamicPrices: ["fee"],
   },
 } satisfies Record<string, ScreenIntents>;
 

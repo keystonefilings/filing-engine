@@ -7,7 +7,7 @@ function fail(msg) { var e = document.getElementById("err"); e.textContent = "1 
 </script>
 <script>
 function next() {
-  var need = [['county','County'],['shares','Number of Shares'],['inc-first','Incorporator First Name'],['inc-last','Incorporator Last Name'],['inc-addr1','Incorporator Address'],['inc-city','Incorporator City'],['inc-zip','Incorporator Postal Code'],['sig','Signature'],['filer-name','Filer Name'],['filer-addr1','Filer Address'],['filer-city','Filer City'],['filer-zip','Filer Postal Code']];
+  var need = [['corp-name','Name'],['county','County'],['shares','Number of Shares'],['inc-first','Incorporator First Name'],['inc-last','Incorporator Last Name'],['inc-addr1','Incorporator Address'],['inc-city','Incorporator City'],['inc-zip','Incorporator Postal Code'],['sig','Signature'],['filer-name','Filer Name'],['filer-addr1','Filer Address'],['filer-city','Filer City'],['filer-zip','Filer Postal Code']];
   for (var i = 0; i < need.length; i++) if (!val(need[i][0])) return fail(need[i][1] + ' is required');
   var incName = [val('inc-first'), val('inc-mid'), val('inc-last')].filter(Boolean).join(' ');
   if (incName !== val('sig')) return fail('The Name of the Incorporator and the Signature of the Incorporator must be the same.');
@@ -15,14 +15,14 @@ function next() {
   sessionStorage.setItem('ny-shares', JSON.stringify({ shares: Number(val('shares')), par: val('share-value') === 'PV' ? Number(val('par')) : 0 }));
   location.href = 'review.html';
 }
-window.addEventListener('DOMContentLoaded', function () { carry('corp-name'); });
+// No carry: on the live filing of 2026-12-03 the box was empty when the form opened.
 </script></head><body><p>Replica of the NY Department of State On-Line Filing System for engine tests, laid out as docs/portal-maps/ny-dos-corporations.md (2026-11-24) describes it. Not affiliated with NY DOS.</p>
 <div>Department of State · Form a Corporation or Business ▸ Division of Corporations On-Line Filing System</div>
 <nav><a href="home.html">Home</a> · <a href="replenish.html">Replenish DD Account</a> · <a href="#">Retrieve Images</a> · <a href="#">Service Company Administration</a> · User ID: KF01 · <a href="#">Log Out</a></nav>
 <h1>CERTIFICATE OF INCORPORATION</h1>
 <div id="err" role="alert" hidden></div>
 <h3>Opening Statement</h3><p><label><input type="checkbox"> Include following statement (not required by statute)</label> I, the undersigned, a natural person of at least eighteen (18) years of age...</p>
-<h3>Corporation Name</h3><p><label for="corp-name">*Name</label> <input id="corp-name" type="text" readonly></p><p><label for="corp-en">English Translation</label> <input id="corp-en" type="text" readonly></p>
+<h3>Corporation Name</h3><!-- Live 2026-12-03: the Name box opened empty and editable; the name was typed again. --><p><label for="corp-name">*Name</label> <input id="corp-name" type="text"></p><p><label for="corp-en">English Translation</label> <input id="corp-en" type="text" readonly></p>
 <h3>Purposes</h3><p>The purpose of the corporation is to engage in any lawful act or activity.</p>
 <h3>County</h3><p><label for="county">*County</label> <select id="county"><option value="">-- Select --</option><option value="Albany">Albany</option><option value="Bronx">Bronx</option><option value="Kings">Kings</option><option value="New York">New York</option><option value="Queens">Queens</option></select></p>
 <h3>Shares</h3><p><label for="shares">*Number of Shares</label> <input id="shares" type="text"></p><p><label for="share-value">*Share Value</label> <select id="share-value" onchange="later(function(){show('par-part', document.getElementById('share-value').value === 'PV');})"><option value="">-- Select --</option><option value="NPV" selected>No Par Value</option><option value="PV">Par Value</option></select></p>

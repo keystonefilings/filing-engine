@@ -1,7 +1,7 @@
 import { nyDrawdownAccount } from "../../settings/accounts.js";
 import { totalUsd } from "../../fees/table.js";
 import type { ScreenIntents } from "../../resolver/types.js";
-import type { ScreenStep, StepContext } from "../types.js";
+import type { ScreenStep, StepContext, SubmissionEvidence } from "../types.js";
 import { copyCc } from "../copies.js";
 
 /**
@@ -20,11 +20,16 @@ export async function clickLink(ctx: StepContext, name: RegExp, what: string) {
   await link.click();
 }
 
-/** "Account Balance $1,234.56" (or "Balance $...") on the page, or null when it is not shown. */
-export async function readBalance(ctx: StepContext): Promise<number | null> {
-  const text = await ctx.page.locator("body").innerText();
-  const m = /(?:account )?balance[^$\d\n]{0,40}\$?\s?([\d,]+\.\d{2})/i.exec(text);
+/**
+ * "Account Balance $1,234.56" (or "Balance $...") in the page's text, or null when it is not shown.
+ * DOS writes an empty account as "$.00" (live, 2026-12-03).
+ */
+export function parseBalance(text: string): number | null {
+  const m = /(?:account )?balance[^$\d\n]{0,40}\$?\s?(\d[\d,]*\.\d{2}|\.\d{2})/i.exec(text);
   return m ? Number(m[1]!.replace(/,/g, "")) : null;
+}
+export async function readBalance(ctx: StepContext): Promise<number | null> {
+  return parseBalance(await ctx.page.locator("body").innerText());
 }
 
 /** The deposit amount: the total the client approved, which the payment page is checked against later. */
@@ -67,6 +72,8 @@ export const NY_REPLENISH: ScreenIntents = {
     { key: "depositAmount", labels: ["Deposit Amount"], kinds: ["text", "number"], required: true },
     { key: "paymentAuthorization", labels: ["Payment Authorization", "authorize"], kinds: ["checkbox"], required: false, note: "STOP: ticked only on a live run, covered by the client's approval of this filing's fees" },
   ],
+  // The balance is different on every run (live: "$.00" when empty, then "$130.00").
+  dynamicPrices: ["balance"],
 };
 
 /** Any signed-in page: the menu (Replenish DD Account) is on every page. */
@@ -123,6 +130,68 @@ export async function checkDrawdownCovers(ctx: StepContext) {
   }
 }
 
+/** "Hudson Ledger Inc." and "HUDSON LEDGER INC" are the same name: letters and digits only, upper case. */
+const nameKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * The page File Document opens (Screen F2, seen on the live filing of 2026-12-03,
+ * docs/walks/ny-bcl-irs-corp-2026-12-03.md): "... - Confirmation", a "Confirmation page" panel with
+ * "Your document has been submitted for filing.", then "DOS ID : 1234567", "Entity Name : ..." and
+ * "File Number : 261203000017" (12 digits, starting with the filing date as YYMMDD).
+ *
+ * Evidence only when the success line and the DOS ID are there, and the entity named is the one
+ * this filing approved (letters and digits compared; DOS adds or drops the period after Inc).
+ * Otherwise null: the click stays open and the filing goes to reconciliation.
+ */
+export function readNyFilingConfirmation(text: string, approvedName?: string): SubmissionEvidence | null {
+  if (!/your document has been submitted for filing/i.test(text)) return null;
+  const dosId = /DOS\s*ID\s*:?\s*(\d{4,10})\b/i.exec(text)?.[1];
+  if (!dosId) return null;
+  const entity = /Entity\s+Name\s*:?\s*([^\n]+?)\s*(?:\n|File\s+Number|$)/i.exec(text)?.[1]?.trim();
+  if (approvedName && entity && nameKey(entity) !== nameKey(approvedName)) return null;
+  const fileNumber = /File\s+Number\s*:?\s*(\d{6,15})\b/i.exec(text)?.[1];
+  const parts = [`DOS ID ${dosId}`];
+  if (fileNumber) parts.push(`file number ${fileNumber}`);
+  if (entity) parts.push(`entity ${entity}`);
+  return { reference: dosId, detail: `NY DOS confirmation: ${parts.join(", ")}; the filing receipt is emailed to the account's distribution address` };
+}
+
+/** APEX's own error toast ("1 error has occurred") or a server error page after the FINAL click. */
+const NY_NOT_FILED = /\d+\s+errors? ha(?:s|ve) occurred|unexpected error|insufficient (?:funds|balance)|not enough funds/i;
+
+/**
+ * After File Document: waits (bounded) for the Confirmation page and reads it. DOS took about 14
+ * seconds on the live filing, behind a spinner over a greyed page. An error shown instead is
+ * thrown with its words, so the run settles in reconciliation saying what DOS answered.
+ */
+export async function confirmNyFiling(ctx: StepContext, approvedName?: string, timeoutMs = 120_000): Promise<SubmissionEvidence | null> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const text = await ctx.page.locator("body").innerText().catch(() => "");
+    const evidence = readNyFilingConfirmation(text, approvedName);
+    if (evidence) return evidence;
+    if (/your document has been submitted for filing/i.test(text)) return null; // another entity's name, or no DOS ID: a person checks
+    const err = NY_NOT_FILED.exec(text);
+    if (err) {
+      const line = text.split("\n").find((l) => NY_NOT_FILED.test(l))?.trim().slice(0, 200) ?? err[0];
+      throw new Error(`NY DOS answered File Document without a confirmation: "${line}"`);
+    }
+    if (Date.now() > deadline) return null;
+    await ctx.page.waitForTimeout(1000);
+  }
+}
+
+/** The Confirmation page, printed: the filing's first record until DOS's receipt email arrives. */
+export async function collectNyConfirmation(ctx: StepContext) {
+  if (!/your document has been submitted for filing/i.test(await ctx.page.locator("body").innerText().catch(() => ""))) return [];
+  const label = "NY DOS confirmation page";
+  try {
+    return [{ kind: "filing_receipt", label, contentType: "application/pdf", body: await ctx.page.pdf({ printBackground: true }) }];
+  } catch { // page.pdf needs headless Chromium
+    return [{ kind: "filing_receipt", label, contentType: "image/png", body: await ctx.page.screenshot({ fullPage: true }) }];
+  }
+}
+
 /** The payment page's fields after a record filing (Screens G4, H5, I5, J4, K3). */
 export function recordPaymentScreen(screenKey: string, title: string): ScreenIntents {
   return {
@@ -136,7 +205,7 @@ export function recordPaymentScreen(screenKey: string, title: string): ScreenInt
     knownUnused: ["Go Back", "Reset"],
     // What this filing ordered (copies, the number of documents) changes these lines and the
     // total; the filing fee itself stays in the drift snapshot, and the fee check covers them all.
-    dynamicPrices: ["^plain cop", "^certified cop", "^total fee"],
+    dynamicPrices: ["^plain cop", "^certified cop", "^total fee", "balance"],
   };
 }
 

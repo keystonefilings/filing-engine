@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_records.js"></script><title>E-Submission Filing Selection (replica)</title>
+<script>
+// Each list loads after the one before it. Opened from the entity grid (?entity=), DOS fills the
+// category and the entity type from the record a moment after the page loads (live 2026-12-03),
+// and the filing types for an existing entity are the assumed name only.
+var TYPES = {
+  DOMESTIC: ["DOMESTIC BUSINESS CORPORATION", "DOMESTIC LIMITED LIABILITY COMPANY", "DOMESTIC NOT-FOR-PROFIT CORPORATION"],
+  FOREIGN: ["FOREIGN BUSINESS CORPORATION", "FOREIGN LIMITED LIABILITY COMPANY"],
+};
+var FILINGS = {
+  "DOMESTIC BUSINESS CORPORATION": ["CERTIFICATE OF ASSUMED NAME"],
+  "DOMESTIC LIMITED LIABILITY COMPANY": ["ARTICLES OF ORGANIZATION - LIMITED LIABILITY COMPANY LAW - 203", "CERTIFICATE OF ASSUMED NAME"],
+  "DOMESTIC NOT-FOR-PROFIT CORPORATION": ["CERTIFICATE OF ASSUMED NAME"],
+  "FOREIGN BUSINESS CORPORATION": ["APPLICATION FOR AUTHORITY - BUSINESS CORPORATION LAW - 1304", "CERTIFICATE OF ASSUMED NAME"],
+  "FOREIGN LIMITED LIABILITY COMPANY": ["APPLICATION FOR AUTHORITY - LIMITED LIABILITY COMPANY LAW - 802", "CERTIFICATE OF ASSUMED NAME"],
+};
+var entity = new URLSearchParams(location.search).get("entity");
+function fill(id, values, chosen) {
+  var el = document.getElementById(id);
+  el.innerHTML = '<option value="">PLEASE MAKE A SELECTION</option>' + values.map(function (v) { return '<option value="' + v + '"' + (v === chosen ? " selected" : "") + ">" + v + "</option>"; }).join("");
+  if (chosen) el.value = chosen;
+}
+function onCategory() { var c = document.getElementById("cat").value; setTimeout(function () { fill("type", TYPES[c] || []); fill("filing", []); }, 300); }
+function onType() {
+  var t = document.getElementById("type").value;
+  var list = entity ? ["CERTIFICATE OF ASSUMED NAME"] : (FILINGS[t] || []).filter(function (f) { return !/ASSUMED NAME/.test(f); });
+  setTimeout(function () { fill("filing", list); }, 400);
+}
+function start() {
+  fill("cat", ["DOMESTIC", "FOREIGN", "OTHER"]); fill("type", []); fill("filing", []);
+  sessionStorage.setItem("esub-entity", entity || "");
+  if (!entity) return;
+  var r = NYR.RECORDS[entity];
+  setTimeout(function () { fill("cat", ["DOMESTIC", "FOREIGN", "OTHER"], "DOMESTIC"); fill("type", TYPES.DOMESTIC, r.type); onType(); }, 500);
+}
+function next() {
+  var f = document.getElementById("filing").value;
+  if (!document.getElementById("cat").value || !document.getElementById("type").value || !f) { document.getElementById("err").hidden = false; return; }
+  sessionStorage.setItem("esub-filing", f);
+  sessionStorage.setItem("esub-type", document.getElementById("type").value);
+  location.href = /ASSUMED NAME/.test(f) ? "esub-info.html" : "esub-name.html";
+}
+</script></head><body onload="start()"><script>NYR.chrome()</script>
+<h1>E-Submission Filing Selection</h1>
+<div id="err" role="alert" hidden>Please make a selection in each list.</div>
+<h2>Select Business Category and Entity Type</h2>
+<p><label for="cat">*Business Category</label> <select id="cat" onchange="onCategory()"></select></p>
+<p><label for="type">*Entity Type</label> <select id="type" onchange="onType()"></select></p>
+<p><label for="filing">*Filing Type &amp; Section of Law</label> <select id="filing"></select></p>
+<p><button type="button" onclick="history.back()">&lt; Go Back</button> <button type="button" onclick="location.reload()">Reset</button> <button type="button" onclick="next()">Continue &gt;</button></p>
+</body></html>

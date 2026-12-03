@@ -10,11 +10,15 @@ import { njFormationRequest } from "./helpers.js";
 describe("IRS EIN map (from the 2026-11-18 walk)", () => {
   it("has the verified interview stages in order", () => {
     const keys = Object.values(IRS_SCREENS).map((s) => s.screenKey);
+    // The corporation's pages (live walk of 2026-12-03) sit beside the LLC's: corp_type is revealed on
+    // Legal Structure; identity, address and details are worded for the corporation.
     expect(keys).toEqual([
-      "irs.legal_structure", "irs.llc_members", "irs.reason", "irs.identity", "irs.designee",
-      "irs.address", "irs.mailing", "irs.details", "irs.regulatory", "irs.employees",
-      "irs.activity", "irs.review", "irs.assignment",
+      "irs.legal_structure", "irs.llc_members", "irs.reason", "irs.corp_type", "irs.identity", "irs.corp_identity", "irs.designee",
+      "irs.address", "irs.corp_address", "irs.mailing", "irs.details", "irs.corp_details", "irs.regulatory", "irs.employees",
+      "irs.activity", "irs.other_activity", "irs.review", "irs.assignment",
     ]);
+    const corpSsn = IRS_SCREENS.corpIdentity.intents.find((i) => i.key === "rpSsn");
+    expect(corpSsn?.note).toMatch(/SENSITIVE/);
     expect(IRS_ACTIVITY_CATEGORIES).toHaveLength(15);
     expect(IRS_ACTIVITY_CATEGORIES).toContain("Real Estate");
     // The SSN field is marked sensitive.

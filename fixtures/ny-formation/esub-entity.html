@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_records.js"></script><title>E-Submission Amendment Entity Selection (replica)</title>
+<script>
+// Live 2026-12-03: typing in one box greys out the other; Search draws a grid under the boxes, and the
+// row's Edit pencil (or the name) opens Filing Selection for that entity.
+function only(which) {
+  var other = document.getElementById(which === "id" ? "entity-name" : "dos-id");
+  other.disabled = !!NYR.val(which === "id" ? "dos-id" : "entity-name");
+}
+function search() {
+  var id = NYR.val("dos-id"), name = NYR.val("entity-name").toUpperCase();
+  var hits = Object.keys(NYR.RECORDS).filter(function (k) { return id ? k === id : !!name && NYR.RECORDS[k].name.indexOf(name) >= 0; });
+  setTimeout(function () {
+    document.getElementById("rows").innerHTML = hits.map(function (k) {
+      var r = NYR.RECORDS[k], href = "esub-selection.html?entity=" + k;
+      return '<tr><td><a href="' + href + '" title="Edit">&#9998;</a></td><td><a href="' + href + '">' + r.name + '</a></td><td>' + k + '</td><td>' + r.filed + '</td><td>' + r.county + '</td><td>' + r.type + '</td><td>Active</td><td>' + r.category + '</td></tr>';
+    }).join("");
+    document.getElementById("count").textContent = hits.length ? "1 - " + hits.length : "No data found";
+    document.getElementById("results").hidden = false;
+  }, 400);
+}
+</script></head><body><script>NYR.chrome()</script>
+<p>Home \</p>
+<h1>E-Submission Amendment Entity Selection</h1>
+<p>Please enter your search criteria and click the "Continue" button:</p>
+<h2>DOSID or Entity Name</h2>
+<p><label for="dos-id">*DOS ID</label> <input id="dos-id" type="text" oninput="only('id')"></p>
+<p><label for="entity-name">*Entity Name</label> <input id="entity-name" type="text" oninput="only('name')"></p>
+<p><button type="button" onclick="history.back()">&lt; Go Back</button> <button type="button" onclick="location.reload()">Reset</button> <button type="button" onclick="search()">Search</button></p>
+<div id="results" hidden>
+<table><thead><tr><th>Edit</th><th>Entity Name</th><th>DOS ID</th><th>Date of Initial DOS Filing</th><th>County</th><th>Entity Type</th><th>Entity Status</th><th>Entitytypecategory</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="count"></p></div>
+</body></html>

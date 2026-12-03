@@ -5,13 +5,16 @@ var NYR = {
   RECORDS: {
     "1234567": {
       name: "HUDSON LEDGER LLC", filed: "01/15/2024", county: "Kings", agentOnFile: true,
+      type: "DOMESTIC LIMITED LIABILITY COMPANY", category: "LIMITED LIABILITY COMPANY",
       history: [
         { desc: "ARTICLES OF ORGANIZATION", date: "01/15/2024", number: "240115000123", pages: 2 },
         { desc: "CERTIFICATE OF PUBLICATION", date: "05/02/2024", number: "240502000456", pages: 3 },
         { desc: "BIENNIAL STATEMENT", date: "01/01/2026", number: "260101000789", pages: 1 },
       ],
     },
-    "7654321": { name: "RIVER STONE LLC", filed: "03/03/2023", county: "Albany", agentOnFile: false, history: [] },
+    "7654321": { name: "RIVER STONE LLC", filed: "03/03/2023", county: "Albany", agentOnFile: false, history: [], type: "DOMESTIC LIMITED LIABILITY COMPANY", category: "LIMITED LIABILITY COMPANY" },
+    // A business corporation, for the E-Submission assumed-name route (Screen L, live 2026-12-03).
+    "7700001": { name: "HUDSON LEDGER INC.", filed: "02/03/2025", county: "Kings", agentOnFile: false, history: [], type: "DOMESTIC BUSINESS CORPORATION", category: "CORPORATION" },
   },
   get: function (k, d) { try { var v = JSON.parse(sessionStorage.getItem("nyr-" + k)); return v === null ? d : v; } catch (e) { return d; } },
   set: function (k, v) { sessionStorage.setItem("nyr-" + k, JSON.stringify(v)); },

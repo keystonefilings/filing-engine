@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="_records.js"></script><title>E-Submission Filing Information (replica)</title>
+<script>
+// Laid out as the live page of 2026-12-03: the submitter block is display text from the profile; a
+// corporation's assumed name pays $100 per New York City county and $25 per other county; each box
+// shows its "Fee:" once typed, and the Fee Summary follows every choice.
+var LEVELS = { "2 HOUR - $150.00": 150, "SAME DAY - $75.00": 75, "24 HOUR - $25.00": 25, "ROUTINE - $0.00": 0 };
+function filing() { return sessionStorage.getItem("esub-filing") || ""; }
+function corp() { return /CORPORATION/.test(sessionStorage.getItem("esub-type") || ""); }
+function num(id) { return Math.max(0, parseInt(NYR.val(id), 10) || 0); }
+function lines() {
+  var f = filing(), assumed = /ASSUMED NAME/.test(f);
+  var filingFee = assumed ? 25 : /APPLICATION FOR AUTHORITY/.test(f) ? 225 : 200;
+  var county = assumed && corp() ? num("counties") * 25 + num("counties-nyc") * 100 : 0;
+  var level = document.getElementById("los");
+  return [
+    ["Filing Fee:", filingFee], ["County Fee:", county], ["Expedited Service Fee:", LEVELS[level.options[level.selectedIndex].text] || 0],
+    ["Plain Copy Fee:", document.getElementById("plain").checked ? 5 : 0], ["Certified Copy Fee:", document.getElementById("certified").checked ? 10 : 0],
+    ["Certificate Of Status Fee:", document.getElementById("status").checked ? 25 : 0],
+  ];
+}
+function money(n) { return "$" + n.toFixed(2); }
+function fees() {
+  var c = num("counties"), n = num("counties-nyc"), k = corp() && /ASSUMED NAME/.test(filing());
+  document.getElementById("county-fee").textContent = c && k ? money(c * 25) : "";
+  document.getElementById("nyc-fee").textContent = n && k ? money(n * 100) : "";
+  var rows = lines(), total = rows.reduce(function (s, r) { return s + r[1]; }, 0);
+  document.getElementById("summary").innerHTML = rows.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + money(r[1]) + "</td></tr>"; }).join("")
+    + "<tr><td>Total Fees:</td><td>" + money(total) + "</td></tr>";
+  sessionStorage.setItem("esub-lines", JSON.stringify(rows));
+}
+function next() {
+  var up = document.getElementById("upload");
+  if (!up.files.length) { document.getElementById("err").textContent = "File upload details not found. Please try again."; document.getElementById("err").hidden = false; return; }
+  if (!document.getElementById("los").value) { document.getElementById("err").textContent = "Level Of Service must have some value."; document.getElementById("err").hidden = false; return; }
+  fees();
+  sessionStorage.setItem("esub-file", up.files[0].name);
+  location.href = "esub-payment.html";
+}
+</script></head><body onload="fees()"><script>NYR.chrome()</script>
+<p>E-Submission Filing Selection \ Proposed Entity Name \</p>
+<h1>Filing Information</h1>
+<div id="err" role="alert" hidden></div>
+<h2>Submitter Name and Address</h2>
+<p>*Name: <b>KEYSTONE FILINGS LLC</b></p><p>*Address Line 1: <b>1 MAIN ST</b></p><p>Address Line 2: <b></b></p>
+<p>*City: <b>BROOKLYN</b></p><p>*State: <b>NY</b></p><p>*Postal Code: <b>11201</b></p>
+<p><label for="email">*Email Address</label> <input id="email" type="text" value="filings@keystone.example"></p>
+<p><label for="cc">CC Email Address</label> <input id="cc" type="text"></p>
+<h2>Customer Reference Number (Optional)</h2>
+<p><label for="ref">Customer Reference Number</label> <input id="ref" type="text"></p>
+<h2>Document Imaging</h2>
+<p><label for="upload">*Upload Document</label> <input id="upload" type="file" accept="application/pdf"></p>
+<h2>Counties and Boroughs</h2>
+<p><label for="counties">Number of Counties</label> <input id="counties" type="text" oninput="fees()"></p>
+<p>Fee: <span id="county-fee"></span></p>
+<p><label for="counties-nyc">Number of Counties Within City of New York</label> <input id="counties-nyc" type="text" oninput="fees()"></p>
+<p>Fee: <span id="nyc-fee"></span></p>
+<h2>Additional Services</h2>
+<p><label for="los">*Level Of Service</label> <select id="los" onchange="fees()"><option value="">Select Processing Time</option><option value="2H">2 HOUR - $150.00</option><option value="SD">SAME DAY - $75.00</option><option value="24H">24 HOUR - $25.00</option><option value="R">ROUTINE - $0.00</option></select></p>
+<p>Additional Services:</p>
+<p><label><input type="checkbox" id="plain" onchange="fees()"> Plain Copy ($5.00 per document)</label></p>
+<p><label><input type="checkbox" id="certified" onchange="fees()"> Certified Copy ($10.00 per document)</label></p>
+<p><label><input type="checkbox" id="status" onchange="fees()"> Certificate of Status Short-Form ($25.00)</label></p>
+<h2>Fee Summary</h2>
+<table id="summary"></table>
+<p><button type="button" onclick="history.back()">&lt; Go Back</button> <button type="button" onclick="location.reload()">Reset</button> <button type="button" onclick="next()">Continue &gt;</button></p>
+</body></html>

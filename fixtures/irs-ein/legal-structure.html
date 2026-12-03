@@ -3,18 +3,36 @@
 // The live page re-renders after each answer: each part appears a moment later.
 function later(fn) { setTimeout(fn, 300); }
 function show(id, on) { document.getElementById(id).hidden = !on; }
-function onStructure() { var llc = document.querySelector('input[name=ls]:checked').value === 'llc'; later(function () { show('llc-info', llc); show('llc-part', llc); }); }
+function structure() { var c = document.querySelector('input[name=ls]:checked'); return c ? c.value : ''; }
+function onStructure() {
+  var v = structure(), llc = v === 'llc', co = v === 'co';
+  later(function () { show('llc-info', llc); show('llc-part', llc); show('corp-part', co); show('corp-info', false); show('reason-part', false); });
+}
+// Corporations (live 2026-12-03): the type of corporation, an inline confirmation, then the reason, worded for the corporation.
+function onCorpType() {
+  later(function () {
+    show('corp-info', true);
+    document.getElementById('why-h').textContent = 'Why is the Corporation requesting an EIN?';
+    document.getElementById('why-legend').textContent = 'Choose one reason that best describes why you are applying for an EIN*';
+    show('reason-part', true);
+  });
+}
 function onMembers() {
   var n = Number(document.getElementById('members').value), st = document.getElementById('phys').value;
   later(function () { show('single-info', n === 1); show('reason-part', n >= 1 && !!st); });
 }
 function next() {
-  var done = document.querySelector('input[name=ls]:checked') && document.getElementById('members').value && document.getElementById('phys').value && document.querySelector('input[name=why]:checked');
+  var co = structure() === 'co';
+  var done = structure() && document.querySelector('input[name=why]:checked') && (co
+    ? document.querySelector('input[name=ct]:checked')
+    : document.getElementById('members').value && document.getElementById('phys').value);
   if (!done) { show('err', true); return; }
-  location.href = 'identity.html';
+  // start.html?down=early: the assistant goes down after this page (seen live 2026-12-03).
+  if (sessionStorage.getItem('irs-down') === 'early') { location.href = 'service-unavailable.html'; return; }
+  location.href = co ? 'corp-identity.html' : 'identity.html';
 }
 </script></head>
-<body><p>Replica of the IRS EIN Assistant for engine tests, laid out as docs/portal-maps/irs-ein-online.md (2026-11-24) describes the live pages. Not affiliated with the IRS.</p>
+<body><p>Replica of the IRS EIN Assistant for engine tests, laid out as docs/portal-maps/irs-ein-online.md (2026-11-24; the corporation branch 2026-12-03) describes the live pages. Not affiliated with the IRS.</p>
 <h1>Apply for an Employer Identification Number (EIN)</h1><h2>Legal Structure</h2>
 <div id="err" role="alert" hidden>Legal Structure: Selection is required.</div>
 <fieldset><legend>Choose type of legal structure*</legend>
@@ -31,8 +49,19 @@ function next() {
 <p><label for="phys">Please select the state/territory where the business is physically located*</label> <select id="phys" onchange="onMembers()"><option value="">Select</option><option value="NY">New York</option><option value="NJ">New Jersey</option><option value="FL">Florida</option><option value="MO">Missouri</option><option value="CA">California</option></select></p>
 </div>
 <div id="single-info" hidden><p>This is a Single-Member LLC, a disregarded entity by default.</p></div>
-<div id="reason-part" hidden><h3>Why is the LLC requesting an EIN?</h3>
-<fieldset><legend>Choose one reason why you are requesting an EIN*</legend>
+<div id="corp-part" hidden><h3>You have chosen Corporations</h3>
+<fieldset><legend>Choose the type of legal structure*</legend>
+<label><input type="radio" name="ct" value="corp" onchange="onCorpType()"> Corporation</label><br>
+<label><input type="radio" name="ct" value="s" onchange="onCorpType()"> S Corporation</label><br>
+<label><input type="radio" name="ct" value="psc" onchange="onCorpType()"> Personal Service Corporation</label><br>
+<label><input type="radio" name="ct" value="reit" onchange="onCorpType()"> Real Estate Investment Trust (REIT)</label><br>
+<label><input type="radio" name="ct" value="ric" onchange="onCorpType()"> Regulated Investment Company (RIC)</label><br>
+<label><input type="radio" name="ct" value="sf" onchange="onCorpType()"> Settlement Fund (IRC 468B)</label><br>
+</fieldset></div>
+<div id="corp-info" hidden><p>Confirm your selection of Corporation as the type of structure applying for an EIN.</p>
+<p>What it is: a legal entity separate from its owners. What it is not: a sole proprietor or a partnership. If this is not the structure you want, change your selection now or start over.</p></div>
+<div id="reason-part" hidden><h3 id="why-h">Why is the LLC requesting an EIN?</h3>
+<fieldset><legend id="why-legend">Choose one reason why you are requesting an EIN*</legend>
 <label><input type="radio" name="why" value="new"> Started a new business</label><br>
 <label><input type="radio" name="why" value="hired"> Hired employee(s)</label><br>
 <label><input type="radio" name="why" value="bank"> Banking purposes</label><br>

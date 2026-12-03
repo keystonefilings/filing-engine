@@ -10,6 +10,22 @@ const CORPORATION_LAWS = new Set(["business_corporation", "not_for_profit_corpor
  * DOS-1338-f: $100 for each New York City county, $25 for each other county), the level of service
  * and any copies.
  */
+/**
+ * How many of an assumed name's counties are in New York City and how many outside it, for a
+ * corporation (the counts E-Submission asks for under "Counties and Boroughs"); null for an entity
+ * that pays no county fee.
+ */
+export function assumedNameCountyCounts(n: NonNullable<NonNullable<FilingRequestT["paperUpload"]>["assumedName"]>, table = loadFeeTable()): { nyc: number; other: number } | null {
+  const law = n.formedUnder;
+  if (law === "other") throw new FeeUnknownError("the assumed name fee for an entity formed under another law has to be checked by staff");
+  if (!CORPORATION_LAWS.has(law)) return null;
+  const entry = (table.NY as Record<string, any>).paper_upload?.byEntityType?.ny_assumed_name;
+  const counties = n.counties === "all" ? (entry?.allCounties as string[] | undefined) : n.counties;
+  if (!counties) throw new FeeUnknownError("the county list for an all-counties assumed name is missing from the fee table");
+  const nyc = counties.filter((c) => NYC_COUNTIES.has(c)).length;
+  return { nyc, other: counties.length - nyc };
+}
+
 export function paperUploadFees(req: FilingRequestT, table = loadFeeTable()): FeeLine[] {
   const u = req.paperUpload;
   if (req.state !== "NY" || !u) throw new FeeUnknownError("PDF upload filings are only priced for New York");
@@ -18,16 +34,9 @@ export function paperUploadFees(req: FilingRequestT, table = loadFeeTable()): Fe
   if (!entry) throw new FeeUnknownError(`NY/paper_upload price for ${u.form} has not been recorded yet`);
   const lines: FeeLine[] = [{ label: entry.label, amountUsd: entry.amountUsd }];
   if (u.form === "ny_assumed_name" && u.assumedName) {
-    const law = u.assumedName.formedUnder;
-    if (law === "other") throw new FeeUnknownError("the assumed name fee for an entity formed under another law has to be checked by staff");
-    if (CORPORATION_LAWS.has(law)) {
-      const counties = u.assumedName.counties === "all" ? (entry.allCounties as string[] | undefined) : u.assumedName.counties;
-      if (!counties) throw new FeeUnknownError("the county list for an all-counties assumed name is missing from the fee table");
-      const nyc = counties.filter((c) => NYC_COUNTIES.has(c)).length;
-      const other = counties.length - nyc;
-      if (nyc) lines.push({ label: `County fees, New York City (${nyc} x $${entry.nycCountyFee})`, amountUsd: nyc * entry.nycCountyFee });
-      if (other) lines.push({ label: `County fees, outside New York City (${other} x $${entry.otherCountyFee})`, amountUsd: other * entry.otherCountyFee });
-    }
+    const counts = assumedNameCountyCounts(u.assumedName, table);
+    if (counts?.nyc) lines.push({ label: `County fees, New York City (${counts.nyc} x $${entry.nycCountyFee})`, amountUsd: counts.nyc * entry.nycCountyFee });
+    if (counts?.other) lines.push({ label: `County fees, outside New York City (${counts.other} x $${entry.otherCountyFee})`, amountUsd: counts.other * entry.otherCountyFee });
   }
   const expedite = ny.expedite?.[u.levelOfService];
   if (typeof expedite !== "number") throw new FeeUnknownError(`level of service ${u.levelOfService} is not in the fee table`);

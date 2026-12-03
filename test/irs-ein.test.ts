@@ -6,7 +6,8 @@ import { BrowserHarness } from "../src/browser/harness.js";
 import { FsArtifactStore } from "../src/artifacts/store.js";
 import { DriftReviewService } from "../src/drift-review/service.js";
 import { adapterFor, irsEinAdapter } from "../src/adapters/index.js";
-import { irsName, splitPersonName } from "../src/adapters/irs-ein/adapter.js";
+import { einEntityKind, IRS_UNAVAILABLE_AFTER_SUBMIT, irsName, irsUnavailable, splitPersonName } from "../src/adapters/irs-ein/adapter.js";
+import type { StepContext } from "../src/adapters/types.js";
 import { validateFiling, hasErrors } from "../src/domain/validation.js";
 import { FilingRequest } from "../src/domain/filing.js";
 import { StepRecorder } from "../src/browser/recorder.js";
@@ -19,6 +20,22 @@ const OPEN = new Date("2026-11-17T17:00:00Z");   // Tuesday 12:00 ET: assistant 
 const CLOSED = new Date("2026-11-22T15:00:00Z"); // Sunday 10:00 ET: assistant closed until 6 p.m.
 
 const einOnly = einOnlyRequest;
+
+/** A NY business corporation, as on the live walk of 2026-12-03 (names and numbers replaced). */
+function corpEinOnly(): Record<string, unknown> {
+  const base = einOnly();
+  const formation = base.formation as Record<string, unknown>;
+  const ein = base.ein as Record<string, unknown>;
+  return {
+    ...base,
+    formation: { ...formation, name: { baseName: "Hudson Ledger", designator: "Inc." }, nyEntityType: "business_corporation" },
+    ein: {
+      ...ein, startDate: "2026-12-01", closingMonth: 12, careOfName: "Accounts Dept.", mailingAddress: undefined,
+      employees: { expected: false },
+      businessActivity: { category: "Other", otherActivity: "Service", detail: "Bookkeeping services" },
+    },
+  };
+}
 
 let fx: Awaited<ReturnType<typeof startFixtureServer>>;
 let harness: BrowserHarness;
@@ -131,6 +148,97 @@ describe("EIN-only filings", () => {
     const deliveries = JSON.stringify(await store.listDeliveries(filing.id));
     expect(deliveries).not.toContain(SSN_DIGITS);
     expect(deliveries).not.toContain(SSN);
+  });
+
+  it("dry-runs a corporation through its own pages: Corporations > Corporation, Care of, closing month, Other > Service", async () => {
+    const req = FilingRequest.parse(corpEinOnly());
+    expect(hasErrors(validateFiling(req))).toBe(false);
+    const w = wire(store, { executor, now: () => OPEN });
+    const { filing, approvalLink } = await w.service.createFiling(corpEinOnly());
+    await w.service.onApprovalDecision(approvalLink!.split("/approve/")[1]!, "approve", {});
+    await w.service.runFiling(filing.id);
+    const f = (await store.getFiling(filing.id))!;
+    const run = (await store.getRun(f.currentRunId!))!;
+    expect(run.status).toBe("completed");
+    expect(run.error).toContain('dry run stopped before "Submit EIN Request"');
+
+    const screens = run.steps.map((s) => s.screenKey);
+    for (const k of ["irs.legal_structure", "irs.corp_identity", "irs.corp_address", "irs.corp_details", "irs.activity", "irs.review"]) expect(screens).toContain(k);
+    for (const k of ["irs.identity", "irs.address", "irs.details", "irs.corp_type"]) expect(screens).not.toContain(k);
+
+    const ls = await domOf(run, "irs.legal_structure");
+    expect(ls).toMatch(/value="co"[^>]*checked/);
+    expect(ls).toMatch(/value="corp"[^>]*checked/);
+    expect(ls).toMatch(/value="new"[^>]*checked/);
+    expect(ls).not.toMatch(/id="members"[^>]*value=/); // a corporation has no member count
+
+    expect(await domOf(run, "irs.corp_identity")).not.toContain(SSN_DIGITS); // still a masked screen
+    expect(JSON.stringify(run)).not.toContain(SSN_DIGITS);
+
+    const address = await domOf(run, "irs.corp_address");
+    expect(address).toMatch(/id="street"[^>]*value="22 River Rd"/);
+    expect(address).toMatch(/id="care-of"[^>]*value="Accounts Dept"/); // IRS characters only
+    expect(address).toMatch(/name="hasmail" value="no"[^>]*checked/);
+
+    const details = await domOf(run, "irs.corp_details");
+    expect(details).toMatch(/id="legal-name"[^>]*value="Hudson Ledger Inc"/); // "." is not allowed
+    expect(details).toMatch(/id="county"[^>]*value="Kings"/);
+    expect(selected(details, "phys-state", "NY")).toBe(true);
+    expect(selected(details, "formation-state", "NY")).toBe(true);
+    expect(selected(details, "start-month", "12")).toBe(true);
+    expect(details).toMatch(/id="start-year"[^>]*value="2026"/);
+    expect(selected(details, "closing-month", "12")).toBe(true);
+    expect(details).toMatch(/name="w2" value="no"[^>]*checked/);
+
+    const activity = await domOf(run, "irs.activity");
+    expect(activity).toMatch(/value="Other"[^>]*checked/);
+    expect(activity).toMatch(/name="oa" value="Service"[^>]*checked/);
+    expect(activity).toMatch(/id="service"[^>]*value="Bookkeeping services"/);
+  });
+
+  it("picks the interview branch from the entity type, and refuses the unwalked partnership branch", () => {
+    expect(einEntityKind({ nyEntityType: "llc", njEntityType: "llc", floridaEntityType: "llc" })).toBe("llc");
+    expect(einEntityKind({ nyEntityType: "business_corporation" })).toBe("corporation");
+    expect(einEntityKind({ njEntityType: "for_profit_corporation" })).toBe("corporation");
+    expect(einEntityKind({ floridaEntityType: "profit_corporation" })).toBe("corporation");
+    expect(() => einEntityKind({ floridaEntityType: "limited_partnership" })).toThrow(/partnership branch is not walked yet/);
+  });
+
+  it("stops with nothing submitted when the assistant goes down before Submit EIN Request", async () => {
+    process.env.IRS_EIN_URL = `${fx.url}/irs-ein/start.html?down=early`;
+    try {
+      const w = wire(store, { executor, now: () => OPEN });
+      const { filing, approvalLink } = await w.service.createFiling(einOnly());
+      await w.service.onApprovalDecision(approvalLink!.split("/approve/")[1]!, "approve", {});
+      await w.service.runFiling(filing.id);
+      const f = (await store.getFiling(filing.id))!;
+      const run = (await store.getRun(f.currentRunId!))!;
+      expect(run.status).toBe("failed");
+      expect(run.error).toContain("IRS EIN assistant is currently unavailable");
+      expect(run.error).toContain("nothing was submitted, try again later");
+      expect(run.steps.map((s) => s.screenKey)).not.toContain("irs.identity"); // stopped right after Legal Structure
+    } finally {
+      process.env.IRS_EIN_URL = `${fx.url}/irs-ein/start.html`;
+    }
+  });
+
+  it("after Submit EIN Request, reads the unavailable page as no evidence and says to check before applying again", async () => {
+    const context = await harness.ephemeralContext("IRS");
+    try {
+      const page = await context.newPage();
+      const ctx = { page } as unknown as StepContext;
+      await page.goto(`${fx.url}/irs-ein/service-unavailable.html`);
+      expect(await irsUnavailable(ctx)).toBe(true);
+      expect(await irsEinAdapter.confirmSubmission!(ctx)).toBeNull();
+      const review = irsEinAdapter.steps.find((s) => s.screen.screenKey === "irs.review")!;
+      await expect(review.verify!(ctx)).rejects.toThrow(IRS_UNAVAILABLE_AFTER_SUBMIT);
+      expect(IRS_UNAVAILABLE_AFTER_SUBMIT).toContain("one EIN per responsible party per day");
+      await page.goto(`${fx.url}/irs-ein/assignment.html`);
+      expect(await irsUnavailable(ctx)).toBe(false);
+      expect((await irsEinAdapter.confirmSubmission!(ctx))?.reference).toBe("98-7654321");
+    } finally {
+      await harness.closeContext(context);
+    }
   });
 
   it("is blocked before opening a browser when the IRS assistant is closed", async () => {

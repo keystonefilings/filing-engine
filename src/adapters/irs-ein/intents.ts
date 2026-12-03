@@ -2,7 +2,8 @@ import type { ScreenIntents } from "../../resolver/types.js";
 
 /**
  * IRS EIN Assistant (sa.www4.irs.gov/applyein), domestic single-member LLC with an
- * individual responsible party. Wording from the portal map of 2026-11-24
+ * individual responsible party, and a domestic corporation (the corporation route was walked
+ * on 2026-12-03 up to "Submit EIN Request", docs/walks/ny-bcl-irs-corp-2026-12-03.md). Wording from the portal map of 2026-11-24
  * (docs/portal-maps/irs-ein-online.md, walked to "Submit EIN Request"), with the earlier
  * labels kept as fallbacks (docs/walks/ny-irs-2026-11-18.md).
  *
@@ -28,9 +29,17 @@ export const IRS_SCREENS = {
     { key: "physicalState", labels: ["Please select the state/territory where the business is physically located", "State where the LLC is physically located", "physically located"], kinds: ["select"], required: true, note: "physical business location, not the formation state" },
     { key: "spouses", labels: ["owned by spouses", "community property"], kinds: ["radio"], required: false, note: "C: only for a qualifying two-member LLC in a community-property location (published)" },
   ] },
-  /** Revealed on the Legal Structure page after the member count and state. */
+  /** Revealed on the Legal Structure page after the member count and state (LLC), or after the corporation's type was confirmed. */
   reason: { screenKey: "irs.reason", title: "Legal Structure: reason for applying (revealed)", intents: [
-    { key: "reason", labels: ["Choose one reason", "requesting an EIN", "Why is the LLC requesting an EIN", "Reason for applying"], kinds: ["radio"], required: true },
+    { key: "reason", labels: ["Choose one reason that best describes why you are applying for an EIN", "Choose one reason", "requesting an EIN", "Why is the LLC requesting an EIN", "Why is the Corporation requesting an EIN", "Reason for applying"], kinds: ["radio"], required: true },
+  ] },
+  /**
+   * Revealed on the Legal Structure page after "Corporations" (live 2026-12-03): "You have chosen
+   * Corporations", then a second radio group, then an inline box "Confirm your selection of
+   * Corporation as the type of structure applying for an EIN", then the reason.
+   */
+  corpType: { screenKey: "irs.corp_type", title: "Legal Structure: type of corporation (revealed)", intents: [
+    { key: "corpType", labels: ["Choose the type of legal structure", "You have chosen Corporations"], kinds: ["radio"], required: true, note: "Corporation / S Corporation / Personal Service Corporation / REIT / RIC / Settlement Fund (IRC 468B)" },
   ] },
   identity: { screenKey: "irs.identity", title: "Identity: responsible party", intents: [
     { key: "rpFirstName", labels: ["First name"], kinds: ["text"], required: true },
@@ -39,6 +48,15 @@ export const IRS_SCREENS = {
     { key: "rpSuffix", labels: ["Suffix"], kinds: ["select"], required: false, note: "DDS, MD, PHD, Jr, Sr, I-VI" },
     { key: "rpSsn", labels: ["SSN", "ITIN", "SSN/ITIN", "Social Security Number"], kinds: ["text", "password"], required: true, note: "SENSITIVE: protected source only; never recorded" },
     { key: "applicantRole", labels: ["Your role", "Choose one", "I am one of the owners, members, or the managing member of this LLC", "I am a third party applying for an EIN on behalf of this LLC"], kinds: ["radio"], required: true },
+  ] },
+  /** The corporation's Identity page (live 2026-12-03): the same person fields, its own role answers. */
+  corpIdentity: { screenKey: "irs.corp_identity", title: "Identity: responsible party (corporation)", intents: [
+    { key: "rpFirstName", labels: ["First name"], kinds: ["text"], required: true },
+    { key: "rpMiddle", labels: ["Middle name/initial", "Middle name", "Middle initial"], kinds: ["text"], required: false },
+    { key: "rpLastName", labels: ["Last name"], kinds: ["text"], required: true },
+    { key: "rpSuffix", labels: ["Suffix"], kinds: ["select"], required: false, note: "Jr, Sr, etc." },
+    { key: "rpSsn", labels: ["SSN", "ITIN", "SSN/ITIN", "Social Security Number"], kinds: ["text", "password"], required: true, note: "SENSITIVE: protected source only; never recorded" },
+    { key: "applicantRole", labels: ["Your role", "Choose one", "I am the president, CEO, or other corporate officer who can legally bind the corporation", "I am a third party applying for an EIN on behalf of this corporation"], kinds: ["radio"], required: true },
   ] },
   designee: { screenKey: "irs.designee", title: "Third-party designee", intents: [
     { key: "designeeFirstName", labels: ["Designee first name", "First name"], kinds: ["text"], required: true },
@@ -57,6 +75,19 @@ export const IRS_SCREENS = {
     { key: "phone", labels: ["Phone number", "Phone"], kinds: ["tel", "text"], required: true, note: "digits, no extension" },
     { key: "hasMailing", labels: ["Do you have an address different from the above where you want your mail to be sent", "Do you have a different mailing address", "Separate mailing address"], kinds: ["radio"], required: true },
   ] },
+  /**
+   * The corporation's Addresses page (live 2026-12-03): "Where is the Corporation physically
+   * located?", the same fields, plus an optional "Care of" name before the mailing question.
+   */
+  corpAddress: { screenKey: "irs.corp_address", title: "Addresses: physical location (corporation)", intents: [
+    { key: "street", labels: ["Street", "Street address", "Physical location"], kinds: ["text"], required: true, note: "U.S. address, no P.O. box; only '-' and '/' allowed" },
+    { key: "city", labels: ["City"], kinds: ["text"], required: true },
+    { key: "state", labels: ["State/U.S. territory", "State"], kinds: ["select"], required: true },
+    { key: "zip", labels: ["ZIP/Postal code", "ZIP code"], kinds: ["text"], required: true, note: "5 digits" },
+    { key: "phone", labels: ["Phone number", "Phone"], kinds: ["tel", "text"], required: true, note: "digits, no extension" },
+    { key: "careOf", labels: ["If yes, please enter name", "Care of", "Should the mail be directed to a specific person or department within your organization"], kinds: ["text"], required: false, note: "the \"Care of\" name; left empty on the live walk" },
+    { key: "hasMailing", labels: ["Do you have an address different from the above where you want your mail to be sent", "Do you have a different mailing address", "Separate mailing address"], kinds: ["radio"], required: true },
+  ] },
   mailing: { screenKey: "irs.mailing", title: "Addresses: mailing address", intents: [
     { key: "mailStreet", labels: ["Street", "Mailing street"], kinds: ["text"], required: true, note: "P.O. box and international allowed here" },
     { key: "mailCity", labels: ["City"], kinds: ["text"], required: true },
@@ -73,6 +104,21 @@ export const IRS_SCREENS = {
     { key: "formationState", labels: ["State/Territory where articles of organization are (or will be) filed", "State where the articles", "Formation state"], kinds: ["select"], required: true },
     { key: "startMonth", labels: ["LLC Start Date", "Start month"], kinds: ["select"], required: true, note: "month dropdown" },
     { key: "startYear", labels: ["LLC Start Date year", "Start year", "Year"], kinds: ["text", "number"], required: true },
+  ] },
+  /**
+   * The corporation's Additional Details page (live 2026-12-03): "Tell us about the Corporation",
+   * its own labels, and a closing month the LLC page does not ask; then the same five Yes/No
+   * questions under "Tell us more about the Corporation".
+   */
+  corpDetails: { screenKey: "irs.corp_details", title: "Additional Details: the corporation", intents: [
+    { key: "legalName", labels: ["Legal name of Corporation", "Legal name"], kinds: ["text"], required: true, note: "must match the articles of incorporation; may not end in LLC, PLLC or LC; only '-' and '&'" },
+    { key: "tradeName", labels: ["Trade name/Doing business as", "Trade name", "Doing business as"], kinds: ["text"], required: false, note: "may not end in LLC, LC, PLLC, PA, Corp or Inc" },
+    { key: "county", labels: ["County where Corporation is located", "County where the Corporation is located", "County"], kinds: ["text"], required: true },
+    { key: "physicalStateDetail", labels: ["State/Territory where the Corporation is located"], kinds: ["select"], required: true, note: "\"Select an Option\" at load, as on the LLC page" },
+    { key: "formationState", labels: ["State/Territory where articles of incorporation are (or will be) filed", "articles of incorporation"], kinds: ["select"], required: true },
+    { key: "startMonth", labels: ["Date Corporation started or acquired", "Month"], kinds: ["select"], required: true, note: "month dropdown" },
+    { key: "startYear", labels: ["Date Corporation started or acquired year", "Year"], kinds: ["text", "number"], required: true },
+    { key: "closingMonth", labels: ["Closing month of accounting year", "Closing month"], kinds: ["select"], required: true, note: "December on the live walk" },
   ] },
   /** Additional Details page, "Tell us more about the LLC": five Yes/No questions, all required. */
   regulatory: { screenKey: "irs.regulatory", title: "Additional Details: Yes/No questions", intents: [
@@ -94,6 +140,15 @@ export const IRS_SCREENS = {
     { key: "activityCategory", labels: ["Choose one category that best describes your business", "principal business activity", "Business activity"], kinds: ["radio", "select"], required: true, note: "15 categories; see IRS_ACTIVITY_CATEGORIES" },
     { key: "activityDetail", labels: ["type of", "describe", "activity"], kinds: ["radio", "select", "text"], required: false, note: "C per category" },
   ] },
+  /**
+   * Revealed on the activity page by "Other" (live 2026-12-03): "Tell us more about your Other
+   * activities", the primary activity (IRS_OTHER_ACTIVITIES), then a question per answer; for
+   * Service, "What is the primary service you provide?" (text).
+   */
+  otherActivity: { screenKey: "irs.other_activity", title: "Additional Details: other activities (revealed)", intents: [
+    { key: "otherActivity", labels: ["Please choose one of the following that best describes your primary business activity", "primary business activity"], kinds: ["radio"], required: true },
+    { key: "primaryService", labels: ["What is the primary service you provide"], kinds: ["text"], required: false, note: "C: after Service" },
+  ] },
   review: { screenKey: "irs.review", title: "Review and Submit", intents: [
     { key: "noticeDelivery", labels: ["How would you like to receive your EIN Confirmation Letter", "Confirmation letter", "Receive letter digitally in the next step", "Receive letter by mail"], kinds: ["radio"], required: true, note: "digital = CP 575 downloadable this session (rule 2)" },
   ] },
@@ -106,6 +161,20 @@ export const IRS_ACTIVITY_CATEGORIES = [
   "Manufacturing", "Real Estate", "Rental & Leasing", "Retail", "Social Assistance",
   "Transportation", "Warehousing", "Wholesale", "Other",
 ] as const;
+
+/** "Other" on the activity page: the primary activity it asks next (live 2026-12-03). */
+export const IRS_OTHER_ACTIVITIES = [
+  "Consulting", "Manufacturing", "Organization", "Rental", "Repair", "Sell goods", "Service", "Other",
+] as const;
+
+/**
+ * What the assistant shows when it is down, at any step and after "Submit EIN Request" (live
+ * 2026-12-03, a Thursday at about 11:50 a.m. ET, inside the published hours): the URL
+ * /applyein/serviceUnavailable, "Apply for an Employer Identification Number (EIN) online is
+ * currently unavailable", "the system is experiencing technical difficulties. Please try back
+ * later. If the problem continues, please submit a Form SS-4 by fax or mail."
+ */
+export const IRS_UNAVAILABLE = /online is currently unavailable|experiencing technical difficulties/i;
 
 /**
  * IRS online EIN assistant availability, Eastern Time, as published on irs.gov

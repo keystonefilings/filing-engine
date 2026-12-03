@@ -5,7 +5,7 @@ import { tenantVaultKey } from "../../settings/accounts.js";
 import { NY_BCL_PAYMENT, NY_SCREENS } from "./intents.js";
 import { portalText, wantsPlainCopy } from "../../domain/portal-intake.js";
 import { copyCc } from "../copies.js";
-import { checkDrawdownCovers, clickLink, money, openReplenish, pickDrawdown, replenish, whenShown } from "../ny-dos/common.js";
+import { checkDrawdownCovers, clickLink, collectNyConfirmation, confirmNyFiling, money, openReplenish, pickDrawdown, replenish, whenShown } from "../ny-dos/common.js";
 import { nyTaxOnShares } from "../../fees/table.js";
 
 /**
@@ -22,9 +22,10 @@ import { nyTaxOnShares } from "../../fees/table.js";
  * authorizing it or touching a card, then files up to Payment Information and stops before
  * "File Document"; neither Payment Authorization box is ever ticked. Not built yet: the live
  * deposit (the card vault for the account's NY state fees is an open decision, and entering a
- * card brings the engine into card-data scope) and the page after "File Document" (so no
- * submission can be confirmed). The prepay steps and the draw-down checks are shared with the
- * other NY DOS flows (adapters/ny-dos/common.ts).
+ * card brings the engine into card-data scope). The page after "File Document" was seen on the
+ * live filing of 2026-12-03 (Screen F2, docs/walks/ny-bcl-irs-corp-2026-12-03.md): the
+ * confirmation reads its DOS ID and file number from there. The prepay steps and the draw-down
+ * checks are shared with the other NY DOS flows (adapters/ny-dos/common.ts).
  *
  * Par-value shares (Screen D1 "Share Value", walk 2026-11-18): Par Value is picked and the par
  * amount typed into the field that appears. DOS computes the Tax On Shares itself; the approval
@@ -118,11 +119,22 @@ async function fillFiler(ctx: StepContext, set: StepContext["set"]) {
   await set("filerZip", filer.address.zip);
 }
 
-/** The read-only name the form carries over from Screen C must be the approved one. */
-function checkCarriedName(ctx: StepContext, key: "llcName" | "corpName") {
-  const carried = ctx.field(key)?.value;
+/**
+ * The name on the long form must be the approved one. The 2026-11-24 recording showed it carried
+ * over from Screen C, read-only; on the live filing of 2026-12-03 the corporation form opened with
+ * the Name box empty and editable, and it was typed again. Empty: type the approved name. Filled:
+ * it must be the approved name.
+ */
+async function carryName(ctx: StepContext, key: "llcName" | "corpName") {
+  const f = ctx.field(key);
+  const carried = f?.value?.trim();
   const want = renderName(formation(ctx).name, "NY").nameField;
-  if (carried !== undefined && carried.trim().toUpperCase() !== want.toUpperCase()) {
+  if (f && !carried && !f.disabled) {
+    await ctx.set(key, want);
+    await ctx.note("the form's Name box was empty; typed the approved name");
+    return;
+  }
+  if (carried !== undefined && carried.toUpperCase() !== want.toUpperCase()) {
     throw new Error(`NY DOS form carries the name "${carried}", not the approved "${want}"`);
   }
 }
@@ -145,7 +157,7 @@ const llcForm: ScreenStep = {
     const f = formation(ctx);
     const organizer = f.organizer ?? ctx.tenant.organizer;
     if (!organizer?.address) throw new Error("NY organizer name and address missing");
-    checkCarriedName(ctx, "llcName");
+    await carryName(ctx, "llcName");
     if (ctx.client.checkboxDefaults.nyOpeningStatement) await ctx.set("openingStatement", true);
     if (f.name.englishTranslation) await ctx.set("englishTranslation", f.name.englishTranslation);
     const county = f.county ?? ctx.client.countyDefault;
@@ -199,7 +211,7 @@ const bclForm: ScreenStep = {
     const inc = f.incorporator;
     if (!inc?.address) throw new Error("NY business corporation: incorporator name and address missing");
     if (!f.stockShares) throw new Error("NY business corporation: the number of shares is missing");
-    checkCarriedName(ctx, "corpName");
+    await carryName(ctx, "corpName");
     if (ctx.client.checkboxDefaults.nyOpeningStatement) await ctx.set("openingStatement", true);
     if (f.name.englishTranslation) await ctx.set("englishTranslation", f.name.englishTranslation);
     const county = f.county ?? ctx.client.countyDefault;
@@ -255,7 +267,11 @@ const payment: ScreenStep = {
     const cc = copyCc(ctx);
     if (cc) await ctx.set("ccEmail", cc);
     const ein = ctx.values.ein ?? ctx.filing.ein;
-    if (ein && !/^00-0000000$/.test(ein)) await ctx.set("fein", ein);
+    if (ein && !/^00-0000000$/.test(ein)) {
+      // On both recordings the FEIN box was greyed out like the page's other disabled boxes.
+      if (ctx.field("fein")?.disabled) await ctx.note("the FEIN box is disabled on this page; the EIN was not entered");
+      else await ctx.set("fein", ein);
+    }
     if (wantsPlainCopy(req)) await ctx.set("plainCopy", true);
     if (extras.certifiedCopy) await ctx.set("certifiedCopy", true);
     if (extras.certificateOfStanding) await ctx.set("certificateOfExistence", true);
@@ -285,4 +301,8 @@ export const nyFormationAdapter: SiteAdapter = {
   profileKey: (ctx) => `ny:${ctx.tenant.tenantId}`,
   credentialKey: (ctx) => tenantVaultKey(ctx.tenant, ctx.tenant.nyGovCredentialKey),
   steps: [openReplenish, replenish, home, selection, entityName, llcForm, bclForm, review, payment, bclPayment],
+  async confirmSubmission(ctx) {
+    return confirmNyFiling(ctx, renderName(formation(ctx).name, "NY").nameField);
+  },
+  collectArtifacts: collectNyConfirmation,
 };

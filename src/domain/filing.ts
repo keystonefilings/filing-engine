@@ -103,10 +103,16 @@ export const EinRequest = z.object({
     otherCount: z.number().int().nonnegative().optional(),
     lowAnnualLiability: z.boolean().optional(),
   }).optional(),
-  /** Principal business activity: one of the 15 categories, plus a detail/description. */
-  businessActivity: z.object({ category: z.string().min(1), detail: z.string().optional() }).optional(),
+  /**
+   * Principal business activity: one of the 15 categories, plus a detail/description. "Other"
+   * asks next for the primary activity (otherActivity: Consulting, Manufacturing, Organization,
+   * Rental, Repair, Sell goods, Service or Other); for Service, detail is the service provided.
+   */
+  businessActivity: z.object({ category: z.string().min(1), otherActivity: z.string().optional(), detail: z.string().optional() }).optional(),
   /** Separate mailing address (P.O. box / international allowed). */
   mailingAddress: Address.optional(),
+  /** The corporation's "Care of" name on the Addresses page (a person or department mail goes to); optional. */
+  careOfName: z.string().optional(),
   /** CP 575 delivery: digital this session (rule 2) or by mail. */
   noticeDelivery: z.enum(["digital", "mail"]).default("digital"),
   /** Signed Form SS-4 third-party designee authorization, stored as an artifact id. */
